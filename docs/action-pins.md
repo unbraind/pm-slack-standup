@@ -1,13 +1,13 @@
 The workflow action-pin gate checks properties rather than freezing approved
 revisions. Every external action or reusable workflow must use a full 40-digit
 lowercase hexadecimal commit SHA, an owner in the explicit allow-list, and an
-exact `# vX.Y.Z` annotation. The trusted `unbraind/pm-github` reusable workflows
-also accept calendar release tags such as `# v2026.11.02` on job references,
-with a four-digit year and bounded month/day components. This exception does
-not apply to step references, other packages or action owners. Unpadded tags
-that also match strict semver remain valid everywhere. The exception still
-requires a full immutable SHA and an
-annotation on the same physical line. A YAML syntax-tree walk prevents quoted keys, flow mappings and block scalars
+exact `# vX.Y.Z` annotation. For a job calling a reusable workflow in
+`unbraind/pm-github`, either `# v2026.11.02` or `# pm-github 2026.11.2`
+names the same package release. The year has four digits. Months 1–12 and
+days 1–31 can each have a single leading zero when below 10. Steps and other
+repositories keep the ordinary three-part SemVer syntax. All annotations must
+start with exactly one space after `#` on the physical line of the pinned SHA.
+A YAML syntax-tree walk prevents quoted keys, flow mappings and block scalars
 from evading the gate. Aliases are refused pending an explicit policy review.
 The gate inventories every workflow, including
 CodeQL, Dependabot and reusable workflow callers.
@@ -15,12 +15,19 @@ Inventory uses parsed YAML rather than raw key spelling: `uses :` and quoted
 `"uses":` keys receive the same pin checks. Workflows without actions are valid,
 and `uses:` text within a scalar input is data rather than an action reference.
 
-Offline observations of known action tags check their annotations. They are
-optional evidence: an unobserved version with a valid SHA annotation is
-accepted without updating a commit allow-list, including new tags that reuse
-an existing commit. Network access is unnecessary.
-The gate checks pin format and recorded tag agreement; it does not attest that
-an upstream commit is safe or that an unobserved version actually names it.
+The inventory compares known action tags with offline observations. An ordinary
+action may acquire a new tag on an existing commit. For pm-github workflow jobs,
+the inventory also checks the package release declared at each recorded commit.
+For example, upstream tag `v2026.11.02` points to
+`a935d7b9cefde7c5099e552914653217e1024c3f`, where the package version is
+`2026.11.2`. Either annotation spelling must match that SHA, and a different
+release on that SHA fails. A new release on a new SHA can pass offline without
+updating the observations. Its upstream relationship is then unverified.
+
+The installed CLI requires the sync and closeout callers to use the same commit
+and calendar release, at or above `2026.11.25`. They compare the numeric release
+across both comment formats. A truthful historical pin can pass the inventory
+and still fall below the callers’ compatibility floor.
 
 Local `./` actions are permitted. Docker `docker://` references are rejected,
 including digest references: container image approval is outside this policy.
