@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
-import { isPair, isScalar, isSeq, parseDocument, visit } from "yaml";
+import { isPair, isScalar, isSeq, parseDocument, type Scalar, visit } from "yaml";
 
 /** Owners whose external actions and reusable workflows may run here. */
 const TRUSTED_OWNERS = new Set(["actions", "oven-sh", "github", "dependabot", "unbraind"]);
@@ -13,6 +13,32 @@ const OBSERVED_VERSIONS = new Map<string, string>([
   ["actions/setup-node@v7.1.0", "949feb2413d6458794dcd2491c4babbbce0c15c1"],
   ["oven-sh/setup-bun@v2.2.0", "0c5077e51419868618aeaa5fe8019c62421857d6"],
 ]);
+
+/** Upstream pm-github release tags and package versions observed at their commits. */
+const PM_GITHUB_RELEASES = new Map<number, string>([
+  [2026_11_02, "a935d7b9cefde7c5099e552914653217e1024c3f"],
+  [2026_11_25, "3e453a856a0327acf6cc241ad6a15179b5ee9c54"],
+]);
+
+/** Read the annotation from the physical line containing this uses scalar. */
+function pinComment(workflow: string, value: Scalar): string {
+  const tail = workflow.slice(value.range![1], value.range![2]);
+  const match = /^[ \t]+# (\S[^\r\n]*?)[ \t]*(?:\r?\n)?$/.exec(tail);
+  assert.ok(match, "version comment must be on the uses line with exactly one space after #");
+  return match[1]!;
+}
+
+/** Compare both calendar spellings as YYYYMMDD against offline repository-level observations. */
+function pmGithubRelease(comment: string, revision: string): number | undefined {
+  const parts = /^(?:v|pm-github )([1-9]\d{3})\.(0?[1-9]|1[0-2])\.(0?[1-9]|[12]\d|3[01])$/.exec(comment);
+  const release = parts ? Number(parts[1]) * 10_000 + Number(parts[2]) * 100 + Number(parts[3]) : undefined;
+  for (const [observedRelease, observedRevision] of PM_GITHUB_RELEASES) {
+    const mismatch = `${comment}: comment disagrees with observed pm-github release at ${revision}`;
+    if (release === observedRelease) assert.equal(revision, observedRevision, mismatch);
+    if (revision === observedRevision) assert.equal(release, observedRelease, mismatch);
+  }
+  return release;
+}
 
 /** Check action and reusable-workflow uses paths; local actions are allowed and Docker actions refused. */
 function assertActionPins(workflow: string): void {
@@ -37,15 +63,11 @@ function assertActionPins(workflow: string): void {
       const pin = /^([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+(?:\/[A-Za-z0-9_.-]+)*)@([0-9a-f]{40})$/.exec(reference);
       assert.ok(pin, `${reference}: external actions require a full 40-hex commit SHA`);
       assert.ok(TRUSTED_OWNERS.has(pin[1]!), `${reference}: untrusted owner`);
-      const version = value.comment?.trim();
+      const version = pinComment(workflow, value);
       const semver = /^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
-      const calendar = /^v[1-9]\d{3}\.(0?[1-9]|1[0-2])\.(0?[1-9]|[12]\d|3[01])$/;
-      // The 2026.11.15 caller contract annotates pm-github reusable job references with
-      // the owning package and its calendar release: "pm-github 2026.11.15".
-      const packageCalendar = /^pm-github [1-9]\d{3}\.(0?[1-9]|1[0-2])\.(0?[1-9]|[12]\d|3[01])$/;
       const packageWorkflow = jobReference && pin[1] === "unbraind" && pin[2]!.startsWith("pm-github/.github/workflows/");
-      assert.ok(semver.test(version ?? "") || (packageWorkflow && (calendar.test(version ?? "") || packageCalendar.test(version ?? ""))), `${reference}: missing or malformed version comment`);
-      assert.match(workflow.slice(value.range![1], value.range![2]), /^[ \t]+# (?:v\d+\.\d+\.\d+|pm-github [1-9]\d{3}\.(?:0?[1-9]|1[0-2])\.(?:0?[1-9]|[12]\d|3[01]))[ \t]*(?:\r?\n)?$/, "version comment must be on the uses line with exactly one space after #");
+      const release = packageWorkflow ? pmGithubRelease(version, pin[3]!) : undefined;
+      assert.ok(release !== undefined || semver.test(version), `${reference}: missing or malformed version comment`);
       const observed = OBSERVED_VERSIONS.get(`${pin[1]}/${pin[2]}@${version}`);
       if (observed !== undefined) assert.equal(pin[3], observed, `${reference}: comment disagrees with observed tag`);
     },
@@ -74,18 +96,46 @@ test("workflow inventory accepts spaced uses keys with valid pins", () => {
 
 test("trusted package workflows accept calendar tags in job references only", () => {
   const sha = "a".repeat(40);
+  const novemberRevision = "a935d7b9cefde7c5099e552914653217e1024c3f";
   for (const tag of ["v2026.11.02", "v2026.01.09", "v2026.1.09"]) {
-    assertReferenceFragment(`uses: unbraind/pm-github/.github/workflows/check.yml@${sha} # ${tag}`);
+    const revision = tag === "v2026.11.02" ? novemberRevision : sha;
+    assertReferenceFragment(`uses: unbraind/pm-github/.github/workflows/check.yml@${revision} # ${tag}`);
     assert.throws(() => assertReferenceFragment(`- uses: unbraind/pm-github/.github/workflows/check.yml@${sha} # ${tag}`), /missing or malformed version comment/);
   }
   // Unpadded annotations also match strict semver, which remains valid for steps.
   for (const prefix of ["uses:", "- uses:"]) {
-    assertReferenceFragment(`${prefix} unbraind/pm-github/.github/workflows/check.yml@${sha} # v2026.11.2`);
+    assertReferenceFragment(`${prefix} unbraind/pm-github/.github/workflows/check.yml@${novemberRevision} # v2026.11.2`);
   }
   // The 2026.11.15 caller contract: package-annotated calendar releases on job references.
   for (const annotation of ["pm-github 2026.11.15", "pm-github 2026.1.9"]) {
     assertReferenceFragment(`uses: unbraind/pm-github/.github/workflows/pm-github-sync.yml@${sha} # ${annotation}`);
     assert.throws(() => assertReferenceFragment(`- uses: unbraind/pm-github/.github/workflows/pm-github-sync.yml@${sha} # ${annotation}`), /missing or malformed version comment/);
+  }
+});
+
+test("both Dependabot job pins match the observed November 2 release in either annotation format", () => {
+  const revision = "a935d7b9cefde7c5099e552914653217e1024c3f";
+  for (const name of ["closeout", "sync"]) {
+    const uses = `uses: unbraind/pm-github/.github/workflows/pm-github-${name}.yml@${revision}`;
+    for (const comment of ["v2026.11.02", "v2026.11.2", "pm-github 2026.11.02", "pm-github 2026.11.2"]) {
+      assertReferenceFragment(`${uses} # ${comment}`);
+    }
+  }
+});
+
+test("a known pm-github release requires its observed SHA for either reusable workflow", () => {
+  for (const name of ["closeout", "sync"]) {
+    const uses = `uses: unbraind/pm-github/.github/workflows/pm-github-${name}.yml@${"b".repeat(40)}`;
+    for (const comment of ["v2026.11.02", "pm-github 2026.11.2"]) {
+      assert.throws(() => assertReferenceFragment(`${uses} # ${comment}`), /disagrees with observed pm-github release/);
+    }
+  }
+});
+
+test("a known pm-github SHA rejects other calendar releases and ordinary SemVer annotations", () => {
+  const uses = "uses: unbraind/pm-github/.github/workflows/pm-github-sync.yml@a935d7b9cefde7c5099e552914653217e1024c3f";
+  for (const comment of ["v2026.11.03", "pm-github 2026.11.3", "v1.2.3"]) {
+    assert.throws(() => assertReferenceFragment(`${uses} # ${comment}`), /disagrees with observed pm-github release/);
   }
 });
 
@@ -255,26 +305,42 @@ test("quick and deep tiers retain exact runtime floors and runner contracts", ()
 });
 
 
-// The callers pin one full commit with its release comment. This test used to assert one literal commit, which made
-// every Dependabot bump of the callers fail CI; the gated sync then ran an extension older than the installed pm CLI.
+/** Check the installed-host release floor and return a normalized pin for caller-pair comparison. */
+function pmGithubCallerPin(name: string, source: string): string {
+  const workflow = parseDocument(source);
+  const jobId = `gated-${name}`;
+  const job = workflow.toJS().jobs[jobId];
+  const uses = workflow.getIn(["jobs", jobId, "uses"], true);
+  assert.ok(isScalar(uses) && typeof uses.value === "string", `${name} must use a literal workflow reference`);
+  const revision = new RegExp(`^unbraind/pm-github/\\.github/workflows/pm-github-${name}\\.yml@([0-9a-f]{40})$`).exec(uses.value)?.[1];
+  assert.ok(revision, `${name} must pin a full commit`);
+  const release = pmGithubRelease(pinComment(source, uses), revision);
+  // This is the first release whose gated import works with the installed pm CLI.
+  assert.ok(release !== undefined && release >= 2026_11_25, `${name} must not pin a release older than 2026.11.25`);
+  assert.equal(job.with?.["pm-github-version"], undefined);
+  assert.equal(job["runs-on"], undefined);
+  return `${revision} ${release}`;
+}
+
+test("sync and closeout compare both prefixes and calendar padding at the same release floor", () => {
+  const workflow = (name: string, sha: string, comment: string): string =>
+    `jobs:\n  gated-${name}:\n    uses: unbraind/pm-github/.github/workflows/pm-github-${name}.yml@${sha} # ${comment}\n`;
+  const current = "3e453a856a0327acf6cc241ad6a15179b5ee9c54";
+  for (const name of ["sync", "closeout"]) {
+    assert.equal(pmGithubCallerPin(name, workflow(name, current, "v2026.11.25")),
+      pmGithubCallerPin(name, workflow(name, current, "pm-github 2026.11.25")));
+    assert.throws(() => pmGithubCallerPin(name, workflow(name, current, "v2026.11.26")), /disagrees with observed/);
+    assert.throws(() => pmGithubCallerPin(name, workflow(name, "a935d7b9cefde7c5099e552914653217e1024c3f", "v2026.11.02")),
+      /older than 2026.11.25/);
+  }
+  const future = "b".repeat(40);
+  assert.equal(pmGithubCallerPin("sync", workflow("sync", future, "v2027.01.02")),
+    pmGithubCallerPin("closeout", workflow("closeout", future, "pm-github 2027.1.2")));
+});
+
 test("pm-github callers share one pinned release without a version override, and Dependabot moves them together", () => {
-  const pins = ["sync", "closeout"].map(name => {
-    const source = readFileSync(new URL(`../.github/workflows/pm-github-${name}.yml`, import.meta.url), "utf8");
-    const workflow = parseDocument(source).toJS();
-    const job = workflow.jobs[`gated-${name}`];
-    const revision = new RegExp(`^unbraind/pm-github/\\.github/workflows/pm-github-${name}\\.yml@([0-9a-f]{40})$`).exec(job.uses)?.[1];
-    assert.ok(revision, `${name} must pin a full commit`);
-    const line = source.split("\n").find(candidate => /^\s*uses:/.test(candidate) && candidate.includes(job.uses)) ?? "";
-    const parts = /# pm-github (\d{4})\.(\d{1,2})\.(\d{1,2})(?:-(\d+))?\s*$/.exec(line);
-    assert.ok(parts, `the ${name} pin must carry its release comment on the same line`);
-    const pinnedRelease = parts.slice(1).join(".");
-    // 2026.11.25 is the first pm-github release whose gated import works with the pm CLI this package installs.
-    const [year, month, day] = parts.slice(1, 4).map(Number);
-    assert.ok(year * 10_000 + month * 100 + day >= 2026_11_25, `${name} must not pin a release older than 2026.11.25`);
-    assert.equal(job.with?.["pm-github-version"], undefined);
-    assert.equal(job["runs-on"], undefined);
-    return `${revision} ${pinnedRelease}`;
-  });
+  const pins = ["sync", "closeout"].map(name => pmGithubCallerPin(name,
+    readFileSync(new URL(`../.github/workflows/pm-github-${name}.yml`, import.meta.url), "utf8")));
   assert.equal(pins[0], pins[1], "sync and closeout must use one reviewed release");
   const updates = parseDocument(readFileSync(new URL("../.github/dependabot.yml", import.meta.url), "utf8")).toJS().updates as { "package-ecosystem": string; groups?: Record<string, { patterns?: string[] }> }[];
   const actions = updates.filter(update => update["package-ecosystem"] === "github-actions");
