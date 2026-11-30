@@ -1,0 +1,32 @@
+id: pm-slack-standup-github-efbbd7c92737-230
+title: Gated issue sync #202 is blocked by the one-holder rule for GitHub reference tags
+description: "GH issue #230: https://github.com/unbraind/pm-slack-standup/issues/230 · author @unbraind · created 2026-11-22T10:50:23Z · updated 2026-11-22T10:50:23Z"
+type: Issue
+status: open
+priority: 2
+tags[2]: "gh:unbraind/pm-slack-standup#230","github_author:unbraind"
+created_at: "2026-11-22T10:50:23Z"
+updated_at: "2026-11-30T22:43:09.149Z"
+author: pm-github
+comments[4]{created_at,author,text}:
+  "2026-11-30T22:36:38.510Z",codex-agent,"Reproduced exact sync PR #202 head 196765e15fc160305eda721bf24a7d9b9161ebe0 with the named action pin provenance test: 2 passed and 1 failed. The one-holder assertion counts curated Chore pm-slack-standup-vpn3 and imported Issue pm-slack-standup-github-efbbd7c92737-152 under the same reference tag. Keep the historical release and attribution checks, validate unique explicit import identities, and replay the pinned importer against an isolated tracker."
+  "2026-11-30T22:42:53.452Z",codex-agent,"The repository gate uses native TOON metadata to distinguish shared gh: references from explicit GitHub owner keys. Historical October and calendar pin attribution and the declared-release checks still pass. The gate is used by tracker-only and code CI; the Slack standup runtime, its JSON and TOON rendering, and packaged npm and Bun consumers have no matching ownership rule. The workflow already pins pm-github 2026.11.25 and the replay found no defect requiring a pm-github or pm-cli change."
+  "2026-11-30T22:42:57.219Z",codex-agent,"Revert proof in an isolated copy of sync PR #202 at 30b072de9d796964a4162d824b7c5832f9773737: fixed test 5/5 on Node 22.18.0 and 26.13.0. Reverting only the owner validator to the old tag-holder rule gave 2 passes and 3 failures: the real pair refused, the shared-reference fixture refused, and two explicit owners with different tags escaped detection. Restored validator: 5/5. Historical pin attribution and release placement passed in both variants."
+  "2026-11-30T22:43:01.807Z",codex-agent,"A loopback replay using pinned pm-cli 2026.11.27 and workflow-pinned pm-github 2026.11.25 ran the gated atomic import twice. JSON apply created exactly one imported Issue and left the curated Chore and its history byte-identical. TOON repeat planned unchanged, with zero creates, updates or adoptions and no tracker diff. The repository gate passed 5/5 after each import. Local named tests also passed 5/5 on Bun 1.3.5 and through the linked PM test runner. Typecheck, test compilation and lint passed. Exact-head full CI remains the release and coverage gate."
+files[1]{path,scope}:
+  test/action-pin-provenance.test.ts,project
+tests[1]{command,scope,provenance{author,created_at,source_kind,source_ref}}:
+  node --test --test-concurrency=2 test/action-pin-provenance.test.ts,project,codex-agent,"2026-11-30T22:38:37.613Z",local_mutation,fix/gated-sync-one-holder-tags
+docs[1]{path,scope}:
+  docs/action-pins.md,project
+github_close_reason: ""
+github_closed_at: ""
+github_created_at: "2026-11-22T10:50:23Z"
+github_link_only: false
+github_number: 230
+github_release: ""
+github_state: open
+github_state_reason: unspecified
+github_updated_at: "2026-11-22T10:50:23Z"
+github_url: "https://github.com/unbraind/pm-slack-standup/issues/230"
+body: "At [sync PR #202](https://github.com/unbraind/pm-slack-standup/pull/202), exact head `196765e15fc160305eda721bf24a7d9b9161ebe0`, the documentation/tracker test fails on [Node 22](https://github.com/unbraind/pm-slack-standup/actions/runs/45009500993/job/137168455511) and [Node 26](https://github.com/unbraind/pm-slack-standup/actions/runs/45009500993/job/137168455729). `test/action-pin-provenance.test.ts` asserts one holder for every `gh:` tag. For [GitHub #152](https://github.com/unbraind/pm-slack-standup/issues/152) it sees the pre-existing curated `pm-slack-standup-vpn3` and the newly generated `pm-slack-standup-github-efbbd7c92737-152`. The former carries a reference; the latter has explicit `github_number` and `github_url` fields.\n\nThis is a consumer validation conflict following the distinction in [PM GitHub #230](https://github.com/unbraind/pm-github/issues/230) between references and import identity, not proof that the importer overwrote the curated item or that there are duplicate explicit import owners. Keep the historical pin attribution check for curated items. Make the generated sync and validation agree: preserve the local record and history, enforce uniqueness on explicit import identities separately, and allow distinct reference and imported rows where intended. Add tests that accept this pair but reject two explicit owners of the same GitHub identity. A repeated sync should be idempotent and the tracker gate should pass on both tested Node versions. No runtime or publication impact was tested."
