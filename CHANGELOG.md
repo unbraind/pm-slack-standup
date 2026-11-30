@@ -1,10 +1,10 @@
 # Changelog
 
-## Unreleased
+## 2026.11.30 - 2026-11-30
 
 ### Dependencies
 
-- Bump the pm-toolchain group with 3 updates
+- Bump the pm-toolchain group with 3 updates ([#241](https://github.com/unbraind/pm-slack-standup/pull/241))
 
 ## 2026.11.27 - 2026-11-27
 
