@@ -29,6 +29,12 @@ and calendar release, at or above `2026.11.25`. They compare the numeric release
 across both comment formats. A truthful historical pin can pass the inventory
 and still fall below the callers’ compatibility floor.
 
+The tracker gate preserves the historical October pin-policy and calendar
+annotation attribution. Multiple items may reference the same GitHub issue
+or pull request with a `gh:owner/repo#number` tag. The gated sync may place a
+separate imported item alongside those references. CI requires each explicit
+GitHub import identity to have at most one owner across the tracker.
+
 Local `./` actions are permitted. Docker `docker://` references are rejected,
 including digest references: container image approval is outside this policy.
 Adding container actions requires a separately reviewed digest and image policy.
