@@ -1,12 +1,14 @@
 id: pm-slack-standup-github-efbbd7c92737-230
 title: Gated issue sync #202 is blocked by the one-holder rule for GitHub reference tags
-description: "GH issue #230: https://github.com/unbraind/pm-slack-standup/issues/230 · author @unbraind · created 2026-11-22T10:50:23Z · updated 2026-11-22T10:50:23Z"
+description: "GH issue #230: https://github.com/unbraind/pm-slack-standup/issues/230 · author @unbraind · state reason completed · created 2026-11-22T10:50:23Z · updated 2026-11-30T23:10:39Z"
 type: Issue
-status: open
+status: closed
 priority: 2
 tags[2]: "gh:unbraind/pm-slack-standup#230","github_author:unbraind"
 created_at: "2026-11-22T10:50:23Z"
-updated_at: "2026-11-30T22:43:09.149Z"
+updated_at: "2026-12-01T19:24:10.050Z"
+closed_at: "2026-11-30T23:10:38Z"
+completed_at: "2026-11-30T23:10:38Z"
 author: pm-github
 comments[4]{created_at,author,text}:
   "2026-11-30T22:36:38.510Z",codex-agent,"Reproduced exact sync PR #202 head 196765e15fc160305eda721bf24a7d9b9161ebe0 with the named action pin provenance test: 2 passed and 1 failed. The one-holder assertion counts curated Chore pm-slack-standup-vpn3 and imported Issue pm-slack-standup-github-efbbd7c92737-152 under the same reference tag. Keep the historical release and attribution checks, validate unique explicit import identities, and replay the pinned importer against an isolated tracker."
@@ -19,14 +21,15 @@ tests[1]{command,scope,provenance{author,created_at,source_kind,source_ref}}:
   node --test --test-concurrency=2 test/action-pin-provenance.test.ts,project,codex-agent,"2026-11-30T22:38:37.613Z",local_mutation,fix/gated-sync-one-holder-tags
 docs[1]{path,scope}:
   docs/action-pins.md,project
-github_close_reason: ""
-github_closed_at: ""
+close_reason: "Closed on GitHub as completed on 2026-11-30T23:10:38Z; closing PR https://github.com/unbraind/pm-slack-standup/pull/244 (\"Allow shared GitHub reference tags in tracker validation\")"
+github_close_reason: "Closed on GitHub as completed on 2026-11-30T23:10:38Z; closing PR https://github.com/unbraind/pm-slack-standup/pull/244 (\"Allow shared GitHub reference tags in tracker validation\")"
+github_closed_at: "2026-11-30T23:10:38Z"
 github_created_at: "2026-11-22T10:50:23Z"
 github_link_only: false
 github_number: 230
 github_release: ""
-github_state: open
-github_state_reason: unspecified
-github_updated_at: "2026-11-22T10:50:23Z"
+github_state: closed
+github_state_reason: completed
+github_updated_at: "2026-11-30T23:10:39Z"
 github_url: "https://github.com/unbraind/pm-slack-standup/issues/230"
 body: "At [sync PR #202](https://github.com/unbraind/pm-slack-standup/pull/202), exact head `196765e15fc160305eda721bf24a7d9b9161ebe0`, the documentation/tracker test fails on [Node 22](https://github.com/unbraind/pm-slack-standup/actions/runs/45009500993/job/137168455511) and [Node 26](https://github.com/unbraind/pm-slack-standup/actions/runs/45009500993/job/137168455729). `test/action-pin-provenance.test.ts` asserts one holder for every `gh:` tag. For [GitHub #152](https://github.com/unbraind/pm-slack-standup/issues/152) it sees the pre-existing curated `pm-slack-standup-vpn3` and the newly generated `pm-slack-standup-github-efbbd7c92737-152`. The former carries a reference; the latter has explicit `github_number` and `github_url` fields.\n\nThis is a consumer validation conflict following the distinction in [PM GitHub #230](https://github.com/unbraind/pm-github/issues/230) between references and import identity, not proof that the importer overwrote the curated item or that there are duplicate explicit import owners. Keep the historical pin attribution check for curated items. Make the generated sync and validation agree: preserve the local record and history, enforce uniqueness on explicit import identities separately, and allow distinct reference and imported rows where intended. Add tests that accept this pair but reject two explicit owners of the same GitHub identity. A repeated sync should be idempotent and the tracker gate should pass on both tested Node versions. No runtime or publication impact was tested."
