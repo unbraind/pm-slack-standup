@@ -9,7 +9,7 @@
 
 ### Dependencies
 
-- Bump the pm-toolchain group across 1 directory with 3 updates
+- Bump the pm-toolchain group across 1 directory with 3 updates ([#249](https://github.com/unbraind/pm-slack-standup/pull/249))
 - Bump cross-spawn from 7.0.6 to 7.1.2 ([#247](https://github.com/unbraind/pm-slack-standup/pull/247))
 - Bump the dependencies group across 1 directory with 2 updates ([#246](https://github.com/unbraind/pm-slack-standup/pull/246))
 - Bump the pm-toolchain group with 3 updates ([#241](https://github.com/unbraind/pm-slack-standup/pull/241))
