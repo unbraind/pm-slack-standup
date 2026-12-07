@@ -1,6 +1,6 @@
 {
   "name": "pm-slack-standup",
-  "version": "2026.12.5",
+  "version": "2026.12.7",
   "manifest_version": 2,
   "description": "Post pm context as a Slack standup message",
   "author": "@unbraind",

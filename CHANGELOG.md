@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026.12.7 - 2026-12-07
+
+### Dependencies
+
+- Bump the dependencies group with 2 updates ([#261](https://github.com/unbraind/pm-slack-standup/pull/261))
+
 ## 2026.12.5 - 2026-12-05
 
 ### Dependencies
