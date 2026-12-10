@@ -6,12 +6,15 @@ status: open
 priority: 2
 tags[1]: "gh:unbraind/pm-ops#415"
 created_at: "2026-12-10T11:46:04.096Z"
-updated_at: "2026-12-10T11:48:04.197Z"
+updated_at: "2026-12-10T12:28:36.944Z"
 author: codex-agent
-comments[3]{created_at,author,text}:
+comments[6]{created_at,author,text}:
   "2026-12-10T11:46:11.367Z",codex-agent,Follow the merged pm-context pilot. Keep the existing launcher entry point and derive regression hooks from this package's scripts.
   "2026-12-10T11:46:39.782Z",codex-agent,"Revert proof: restoring only the vendored verifier from origin/main made the pinned-hook test exit 1. The rewritten hooks (changelog, changelog:full, changelog:check, release:notes) were refused without --date-from-version. Restoring the shared launcher accepts the pinned day."
   "2026-12-10T11:47:59.720Z",codex-agent,"Local gates passed: release changelog date verifier, all three launcher tests via the linked pm test, typecheck, lint, and changelog check. The npm lockfile changes only pm-ops entries, and no generated changelog update was required. Full-suite and coverage gates are left to CI."
+  "2026-12-10T12:28:02.179Z",codex-agent,"Follow-up: reusable Daily Release pins its configured hooks before invoking release:check. Keep manifest-derived discovery for both date policies and retain the original date on hooks release preparation already pinned."
+  "2026-12-10T12:28:06.318Z",codex-agent,"Revert proof: restoring only the old date-from-version selector makes the new prepared-manifest row exit 1. The release-prepared hooks vanish from the fixture, while restoring support for the pinned policy keeps their original date and passes both states."
+  "2026-12-10T12:28:34.330Z",codex-agent,"Focused gates passed: 4/4 launcher tests, release changelog date verifier, typecheck, lint, and test typecheck. The real package manifest was not modified."
 files[4]{path,scope}:
   package-lock.json,project
   package.json,project
