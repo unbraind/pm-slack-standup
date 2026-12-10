@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Other
+
+- Use pm-ops' shared changelog date verifier export ([pm-slack-standup-shared-changelog-date](https://github.com/unbraind/pm-slack-standup/blob/main/.agents/pm/chores/pm-slack-standup-shared-changelog-date.toon))
+
 ## 2026.12.7 - 2026-12-07
 
 ### Dependencies
