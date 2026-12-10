@@ -102,7 +102,8 @@ The eleven measured files are:
 - `scripts/lint.ts`: all four metrics 100%.
 - `scripts/main-invocation.ts`: all four metrics 100%.
 - `scripts/prepare-merge-driver.ts`: all four metrics 100%.
-- `scripts/verify-release-changelog-date.ts`: all four metrics 100%.
+- `scripts/verify-release-changelog-date.ts` (then vendored, now a launcher for
+  `pm-ops/release-changelog-date`): all four metrics 100% in this historical run.
 - `scripts/verify-release-publish-attestation.ts`: all four metrics 100%.
 
 Exact pass lines from the integrated run:

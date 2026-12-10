@@ -27,6 +27,10 @@ and assert both success and actual violation diagnostics. Existing verifier and
 prepare fixtures remain part of the measured suite; the prepare launcher stays
 byte-identical to the installed pm-ops template.
 
+The changelog-date entry point now launches `pm-ops/release-changelog-date`.
+Its tests exercise the local launcher and pinned release hooks. The counts
+below describe the historical run against the vendored verifier.
+
 The focused command is linked to the PM item with a 900-second timeout and runs
 through `pm test pm-slack-standup-7t31 --run --progress --only-last`:
 

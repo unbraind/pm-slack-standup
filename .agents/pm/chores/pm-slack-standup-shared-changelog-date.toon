@@ -1,0 +1,26 @@
+id: pm-slack-standup-shared-changelog-date
+title: Use pm-ops' shared changelog date verifier export
+description: Adopt the shared release-changelog-date export so release hooks pinned by reusable Daily Release pass the package verifier.
+type: Chore
+status: open
+priority: 2
+tags[1]: "gh:unbraind/pm-ops#415"
+created_at: "2026-12-10T11:46:04.096Z"
+updated_at: "2026-12-10T11:48:04.197Z"
+author: codex-agent
+comments[3]{created_at,author,text}:
+  "2026-12-10T11:46:11.367Z",codex-agent,Follow the merged pm-context pilot. Keep the existing launcher entry point and derive regression hooks from this package's scripts.
+  "2026-12-10T11:46:39.782Z",codex-agent,"Revert proof: restoring only the vendored verifier from origin/main made the pinned-hook test exit 1. The rewritten hooks (changelog, changelog:full, changelog:check, release:notes) were refused without --date-from-version. Restoring the shared launcher accepts the pinned day."
+  "2026-12-10T11:47:59.720Z",codex-agent,"Local gates passed: release changelog date verifier, all three launcher tests via the linked pm test, typecheck, lint, and changelog check. The npm lockfile changes only pm-ops entries, and no generated changelog update was required. Full-suite and coverage gates are left to CI."
+files[4]{path,scope}:
+  package-lock.json,project
+  package.json,project
+  scripts/verify-release-changelog-date.ts,project
+  test/verify-release-changelog-date.test.ts,project
+tests[1]{command,scope,provenance{author,created_at,source_kind,source_ref}}:
+  node --test --test-concurrency=2 test/verify-release-changelog-date.test.ts,project,codex-agent,"2026-12-10T11:46:25.844Z",local_mutation,chore/adopt-pm-ops-changelog-date-export
+docs[3]{path,scope}:
+  CHANGELOG.md,project
+  docs/all-source-coverage.md,project
+  docs/tooling-behavior-coverage.md,project
+body: ""
