@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- Accept canonical calendar tags for the Daily Release workflow pin ([pm-slack-standup-daily-release-calver](https://github.com/unbraind/pm-slack-standup/blob/main/.agents/pm/issues/pm-slack-standup-daily-release-calver.toon))
+
 ## 2026.12.11 - 2026-12-11
 
 ### Other
