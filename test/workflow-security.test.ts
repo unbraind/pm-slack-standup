@@ -20,6 +20,12 @@ const PM_GITHUB_RELEASES = new Map<number, string>([
   [2026_11_25, "3e453a856a0327acf6cc241ad6a15179b5ee9c54"],
 ]);
 
+/** Canonical pm-ops tags independently resolved to their reusable workflow commits. */
+const PM_OPS_RELEASES = new Map([
+  ["v2026.11.27", "e5c9fd92c1877e70a66f8c61eee467f825cce475"],
+  ["v2026.12.07", "9d0be8d622209aa8416cddfa8cf2dac319da5f01"],
+]);
+
 /** Read the annotation from the physical line containing this uses scalar. */
 function pinComment(workflow: string, value: Scalar): string {
   const tail = workflow.slice(value.range![1], value.range![2]);
@@ -32,12 +38,16 @@ function pinComment(workflow: string, value: Scalar): string {
 function pmGithubRelease(comment: string, revision: string): number | undefined {
   const parts = /^(?:v|pm-github )([1-9]\d{3})\.(0?[1-9]|1[0-2])\.(0?[1-9]|[12]\d|3[01])$/.exec(comment);
   const release = parts ? Number(parts[1]) * 10_000 + Number(parts[2]) * 100 + Number(parts[3]) : undefined;
-  for (const [observedRelease, observedRevision] of PM_GITHUB_RELEASES) {
-    const mismatch = `${comment}: comment disagrees with observed pm-github release at ${revision}`;
+  assertObservedRelease(PM_GITHUB_RELEASES, release, revision, `${comment}: comment disagrees with observed pm-github release at ${revision}`);
+  return release;
+}
+
+/** Check both directions of an observed package release and commit mapping. */
+function assertObservedRelease<Release>(observations: ReadonlyMap<Release, string>, release: Release | undefined, revision: string, mismatch: string): void {
+  for (const [observedRelease, observedRevision] of observations) {
     if (release === observedRelease) assert.equal(revision, observedRevision, mismatch);
     if (revision === observedRevision) assert.equal(release, observedRelease, mismatch);
   }
-  return release;
 }
 
 /** Check action and reusable-workflow uses paths; local actions are allowed and Docker actions refused. */
@@ -65,6 +75,11 @@ function assertActionPins(workflow: string): void {
       assert.ok(TRUSTED_OWNERS.has(pin[1]!), `${reference}: untrusted owner`);
       const version = pinComment(workflow, value);
       const semver = /^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
+      if (jobReference && pin[1] === "unbraind" && pin[2] === "pm-ops/.github/workflows/daily-release.yml") {
+        assert.match(version, /^v[1-9]\d{3}\.(0[1-9]|1[0-2])\.(0[1-9]|[12]\d|3[01])(?:-\d+)?$/, `${reference}: missing or malformed version comment`);
+        assertObservedRelease(PM_OPS_RELEASES, version, pin[3]!, `${version}: comment disagrees with observed pm-ops release at ${pin[3]}`);
+        return;
+      }
       const packageWorkflow = jobReference && pin[1] === "unbraind" && pin[2]!.startsWith("pm-github/.github/workflows/");
       const release = packageWorkflow ? pmGithubRelease(version, pin[3]!) : undefined;
       assert.ok(release !== undefined || semver.test(version), `${reference}: missing or malformed version comment`);
@@ -111,6 +126,22 @@ test("trusted package workflows accept calendar tags in job references only", ()
     assertReferenceFragment(`uses: unbraind/pm-github/.github/workflows/pm-github-sync.yml@${sha} # ${annotation}`);
     assert.throws(() => assertReferenceFragment(`- uses: unbraind/pm-github/.github/workflows/pm-github-sync.yml@${sha} # ${annotation}`), /missing or malformed version comment/);
   }
+});
+
+test("the Daily Release job accepts the observed padded pm-ops tag and future calendar tags", () => {
+  const workflow = "unbraind/pm-ops/.github/workflows/daily-release.yml";
+  const observed = "9d0be8d622209aa8416cddfa8cf2dac319da5f01";
+  const future = "a".repeat(40);
+  assertReferenceFragment(`uses: ${workflow}@${observed} # v2026.12.07`);
+  assertReferenceFragment(`uses: ${workflow}@${future} # v2027.01.05-1`);
+  assert.throws(() => assertReferenceFragment(`uses: ${workflow}@${observed} # v2026.12.08`), /disagrees with observed pm-ops release/);
+  assert.throws(() => assertReferenceFragment(`uses: ${workflow}@${future} # v2026.12.07`), /disagrees with observed pm-ops release/);
+  for (const fragment of [
+    `- uses: ${workflow}@${observed} # v2026.12.07`,
+    `uses: unbraind/pm-ops/.github/workflows/other.yml@${observed} # v2026.12.07`,
+    `uses: ${workflow}@main # v2026.12.07`,
+    ...["v2027.1.05", "v2027.13.05", "v2027.01.32", "v2027.01.05-extra"].map(tag => `uses: ${workflow}@${future} # ${tag}`),
+  ]) assert.throws(() => assertReferenceFragment(fragment), /missing or malformed version comment|require a full 40-hex commit SHA/);
 });
 
 test("both Dependabot job pins match the observed November 2 release in either annotation format", () => {
