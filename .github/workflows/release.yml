@@ -20,7 +20,7 @@ jobs:
       checks: read
       id-token: write
       issues: write
-    uses: unbraind/pm-ops/.github/workflows/daily-release.yml@e5c9fd92c1877e70a66f8c61eee467f825cce475 # v2026.11.27
+    uses: unbraind/pm-ops/.github/workflows/daily-release.yml@9d0be8d622209aa8416cddfa8cf2dac319da5f01 # v2026.12.07
     with:
       reconcile-only: ${{ (github.event_name == 'schedule' && github.event.schedule ==
         '41 * * * *') || inputs.retire-unpublished == true }}
