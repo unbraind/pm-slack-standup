@@ -1,10 +1,16 @@
 # Changelog
 
-## Unreleased
+## 2026.12.11 - 2026-12-11
 
 ### Other
 
 - Use pm-ops' shared changelog date verifier export ([pm-slack-standup-shared-changelog-date](https://github.com/unbraind/pm-slack-standup/blob/main/.agents/pm/chores/pm-slack-standup-shared-changelog-date.toon))
+
+### Dependencies
+
+- Bump actions/setup-node from 7.1.0 to 7.2.0 ([#270](https://github.com/unbraind/pm-slack-standup/pull/270))
+- Bump the pm-github-workflows group with 2 updates ([#269](https://github.com/unbraind/pm-slack-standup/pull/269))
+- Bump @unbrained/pm-cli ([#272](https://github.com/unbraind/pm-slack-standup/pull/272))
 
 ## 2026.12.10 - 2026-12-10
 
