@@ -4,8 +4,10 @@ lowercase hexadecimal commit SHA, an owner in the explicit allow-list, and an
 exact `# vX.Y.Z` annotation. For a job calling a reusable workflow in
 `unbraind/pm-github`, either `# v2026.11.02` or `# pm-github 2026.11.2`
 names the same package release. The year has four digits. Months 1–12 and
-days 1–31 can each have a single leading zero when below 10. Steps and other
-repositories keep the ordinary three-part SemVer syntax. All annotations must
+days 1–31 can each have a single leading zero when below 10. The canonical
+`unbraind/pm-ops/.github/workflows/daily-release.yml` job uses the padded
+`# vYYYY.MM.DD` tag, with an optional numeric release suffix such as `-1`.
+Steps and other references keep the ordinary three-part SemVer syntax. All annotations must
 start with exactly one space after `#` on the physical line of the pinned SHA.
 A YAML syntax-tree walk prevents quoted keys, flow mappings and block scalars
 from evading the gate. Aliases are refused pending an explicit policy review.
@@ -16,7 +18,7 @@ Inventory uses parsed YAML rather than raw key spelling: `uses :` and quoted
 and `uses:` text within a scalar input is data rather than an action reference.
 
 The inventory compares known action tags with offline observations. An ordinary
-action may acquire a new tag on an existing commit. For pm-github workflow jobs,
+action may acquire a new tag on an existing commit. For package workflow jobs,
 the inventory also checks the package release declared at each recorded commit.
 For example, upstream tag `v2026.11.02` points to
 `a935d7b9cefde7c5099e552914653217e1024c3f`, where the package version is
