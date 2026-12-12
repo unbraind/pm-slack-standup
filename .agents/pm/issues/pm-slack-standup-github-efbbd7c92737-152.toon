@@ -6,11 +6,13 @@ status: closed
 priority: 2
 tags[2]: "gh:unbraind/pm-slack-standup#152","github_author:unbraind"
 created_at: "2026-10-25T21:55:42Z"
-updated_at: "2026-12-01T19:24:09.516Z"
+updated_at: "2026-12-11T18:15:50.339Z"
 closed_at: "2026-10-26T08:38:32Z"
 completed_at: "2026-10-26T08:38:32Z"
 author: pm-github
 release: v2026.10.26
+dependencies[1]{id,kind,created_at,author,source_kind,author_source}:
+  pm-slack-standup-vpn3,related,"2026-12-11T18:15:50.310Z",pm-github,"cli:update:dep",detected
 close_reason: "Closed on GitHub as completed on 2026-10-26T08:38:32Z; closing PR https://github.com/unbraind/pm-slack-standup/pull/156 (\"Point the npm homepage at the package catalog and link the author\")"
 github_close_reason: "Closed on GitHub as completed on 2026-10-26T08:38:32Z; closing PR https://github.com/unbraind/pm-slack-standup/pull/156 (\"Point the npm homepage at the package catalog and link the author\")"
 github_closed_at: "2026-10-26T08:38:32Z"
