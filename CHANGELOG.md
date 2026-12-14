@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026.12.14 - 2026-12-14
+
+### Closed
+
+- Closed: Daily gated issue sync is failing ([pm-slack-standup-github-efbbd7c92737-258](https://github.com/unbraind/pm-slack-standup/blob/main/.agents/pm/issues/pm-slack-standup-github-efbbd7c92737-258.toon))
+
+### Dependencies
+
+- Bump the pm-toolchain group across 1 directory with 3 updates ([#282](https://github.com/unbraind/pm-slack-standup/pull/282))
+- Bump @types/node ([#283](https://github.com/unbraind/pm-slack-standup/pull/283))
+
 ## 2026.12.13 - 2026-12-13
 
 ### Security
