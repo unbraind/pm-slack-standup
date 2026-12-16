@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Other
+
+- Restore published release dates from their original tags ([pm-slack-standup-uw3z](https://github.com/unbraind/pm-slack-standup/blob/main/.agents/pm/chores/pm-slack-standup-uw3z.toon))
+
 ## 2026.12.15 - 2026-12-15
 
 ### Closed
