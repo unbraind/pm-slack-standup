@@ -2,12 +2,17 @@ id: pm-slack-standup-github-db3225403a4b-492
 title: Use incremental c8 coverage merging in the remaining package gates
 description: "GH issue #492: https://github.com/unbraind/pm-ops/issues/492 · author @unbraind · created 2026-12-14T14:45:54Z · updated 2026-12-15T15:38:40Z"
 type: Issue
-status: open
+status: closed
 priority: 2
 tags[2]: "gh:unbraind/pm-ops#492","github_author:unbraind"
 created_at: "2026-12-14T14:45:54Z"
-updated_at: "2026-12-16T02:45:02.378Z"
+updated_at: "2026-12-16T03:48:42.805Z"
+closed_at: "2026-12-16T03:48:42.779Z"
+completed_at: "2026-12-16T03:48:42.779Z"
 author: pm-github
+resolution: Implemented and merged in #290 (629e7c0).
+expected_result: The change described by this item is on main.
+actual_result: "Merged in #290 as 629e7c0; checks successful at head 8104fc6: CodeQL, codeql, test (22.18.0), test (26), windows-acceptance-launcher."
 comments[4]{created_at,author,text}:
   "2026-12-16T01:48:33.881Z",codex-agent,"Scope: switch this package’s shared npm and Bun c8 launcher to incremental merging. Compare a single captured V8 corpus in both modes and reproduce the batch heap failure and report invalidation in a disposable fixture."
   "2026-12-16T02:07:32.248Z",codex-agent,"With batch merging restored, the fixture child tests passed and the real c8 reporter exhausted a 64 MiB old-space budget. The focused regression exited 1 with 0 passed and 1 failed. Adding only --merge-async passed 1/1. Removing one fixture test failed the 100% branch threshold and invalidated the reports. Restoring it regenerated the reports."
@@ -20,6 +25,7 @@ tests[1]{command,scope,timeout_seconds,provenance{author,created_at,source_kind,
   node --test --test-concurrency=2 test/coverage-gate.test.ts test/identity-audit.test.ts,project,600,codex-agent,"2026-12-16T02:07:54.165Z",local_mutation,perf/c8-incremental-1216
 docs[1]{path,scope,note}:
   docs/ci-tiers.md,project,Coverage and release gate CI topology
+close_reason: "Delivered by #290 \"Merge c8 coverage counters incrementally\" (merged as 629e7c0). Checks successful at the PR head 8104fc6: CodeQL, codeql, test (22.18.0), test (26), windows-acceptance-launcher."
 github_close_reason: ""
 github_closed_at: ""
 github_created_at: "2026-12-14T14:45:54Z"
