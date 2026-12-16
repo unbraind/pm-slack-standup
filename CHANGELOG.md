@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixed
+
+- Use incremental c8 coverage merging in the remaining package gates ([pm-slack-standup-github-db3225403a4b-492](https://github.com/unbraind/pm-slack-standup/blob/main/.agents/pm/issues/pm-slack-standup-github-db3225403a4b-492.toon))
+
 ### Other
 
 - Restore published release dates from their original tags ([pm-slack-standup-uw3z](https://github.com/unbraind/pm-slack-standup/blob/main/.agents/pm/chores/pm-slack-standup-uw3z.toon))
