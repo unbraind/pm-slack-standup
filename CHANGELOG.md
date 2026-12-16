@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Dependencies
+
+- Bump pm-ops
+
 ## 2026.12.16 - 2026-12-16
 
 ### Fixed
