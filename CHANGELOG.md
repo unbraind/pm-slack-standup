@@ -68,7 +68,7 @@
 
 - Bump @unbrained/pm-cli from 2026.11.28 to 2026.11.30 in the pm-toolchain group ([#252](https://github.com/unbraind/pm-slack-standup/pull/252))
 
-## 2026.11.30 - 2026-12-02
+## 2026.11.30 - 2026-11-30
 
 ### Fixed
 
@@ -88,7 +88,7 @@
 
 - Keep published dependency bullets when releases also have tracker items ([pm-slack-standup-changelog-dependency-updates](https://github.com/unbraind/pm-slack-standup/blob/main/.agents/pm/chores/pm-slack-standup-changelog-dependency-updates.toon))
 
-## 2026.11.25 - 2026-11-26
+## 2026.11.25 - 2026-11-25
 
 ### Dependencies
 

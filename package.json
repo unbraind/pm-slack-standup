@@ -58,7 +58,7 @@
     "c8": "12.0.0",
     "eslint": "10.17.0",
     "jscpd": "5.4.3",
-    "pm-changelog": "2026.12.11",
+    "pm-changelog": "2026.12.15",
     "pm-ops": "2026.12.11",
     "typescript": "7.0.2",
     "yaml": "2.9.1"
@@ -146,6 +146,18 @@
     "minimatch": "^11.0.8",
     "test-exclude": {
       "glob": "14.0.9"
+    }
+  },
+  "pmChangelog": {
+    "publishedSectionOverrides": {
+      "2026.11.25": {
+        "tag": "v2026.11.25",
+        "relocateDisplacedEntries": {}
+      },
+      "2026.11.30": {
+        "tag": "v2026.11.30",
+        "relocateDisplacedEntries": {}
+      }
     }
   }
 }
