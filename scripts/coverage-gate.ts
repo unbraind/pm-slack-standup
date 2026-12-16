@@ -92,7 +92,7 @@ export function runGate(root: string): number {
     }));
     const environment: NodeJS.ProcessEnv = { ...process.env, TZ: "UTC" };
     delete environment.NODE_TEST_CONTEXT;
-    execFileSync(process.execPath, [c8, "--config", settings, process.execPath,
+    execFileSync(process.execPath, [c8, "--merge-async", "--config", settings, process.execPath,
       "--test", "--test-concurrency=2", "--test-reporter=spec", ...config.tests], {
       cwd: canonicalRoot, stdio: "inherit",
       env: environment,

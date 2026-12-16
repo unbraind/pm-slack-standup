@@ -1,0 +1,33 @@
+id: pm-slack-standup-github-db3225403a4b-492
+title: Use incremental c8 coverage merging in the remaining package gates
+description: "GH issue #492: https://github.com/unbraind/pm-ops/issues/492 · author @unbraind · created 2026-12-14T14:45:54Z · updated 2026-12-15T15:38:40Z"
+type: Issue
+status: open
+priority: 2
+tags[2]: "gh:unbraind/pm-ops#492","github_author:unbraind"
+created_at: "2026-12-14T14:45:54Z"
+updated_at: "2026-12-16T02:45:02.378Z"
+author: pm-github
+comments[4]{created_at,author,text}:
+  "2026-12-16T01:48:33.881Z",codex-agent,"Scope: switch this package’s shared npm and Bun c8 launcher to incremental merging. Compare a single captured V8 corpus in both modes and reproduce the batch heap failure and report invalidation in a disposable fixture."
+  "2026-12-16T02:07:32.248Z",codex-agent,"With batch merging restored, the fixture child tests passed and the real c8 reporter exhausted a 64 MiB old-space budget. The focused regression exited 1 with 0 passed and 1 failed. Adding only --merge-async passed 1/1. Removing one fixture test failed the 100% branch threshold and invalidated the reports. Restoring it regenerated the reports."
+  "2026-12-16T02:44:35.657Z",codex-agent,"Node 24.19.0 and c8 12.0.0 at `33908446cfeb` with the candidate launcher and regression. Captured 16 raw V8 reports (19.8 MiB) from a quick-depth run with 17 passed, 0 failed and 0 skipped. The representative corpus used `test/coverage-gate.test.ts`, `test/runtime-coverage.test.ts`, `test/smoke.test.ts`. Both reporter replays exited 1 at the existing coverage thresholds for this test subset and emitted the requested reports. GNU time measured three sequential reporter-only replays per mode on the same corpus. The figures are medians. 19 source paths matched. The sorted repository-relative inventory SHA-256 is `03fc8ab7f2891b9a12fd9342f5c77282af031cd707eb63f3e02617693967e3d3`. Wall time 6.32 s → 9.07 s and peak RSS 258940 KiB → 294048 KiB. lines 58.29% (3,214/5,513) → 58.29% (3,214/5,513). branches 64.61% (294/455) → 64.61% (294/455). functions 43.57% (78/179) → 43.57% (78/179). statements 58.29% (3,214/5,513) → 58.29% (3,214/5,513).  All per-source percentages matched. Text, coverage-summary.json, lcov.info were emitted in both modes."
+  "2026-12-16T02:44:45.005Z",codex-agent,"Restoring --merge-async passed the 64 MiB reporter fixture. Removing one of its complementary test files failed the unchanged 100% branch threshold, invalidated the reports and, after restoring the test, returned exit 0. Pinned pm test ran node --test --test-concurrency=2 test/coverage-gate.test.ts test/identity-audit.test.ts with 13 passed, 0 failed and 0 skipped. Typecheck and lint passed. Exact-head release certification will be reported at https://github.com/unbraind/pm-slack-standup/actions?query=branch%3Aperf%2Fc8-incremental-1216."
+files[2]{path,scope,note}:
+  scripts/coverage-gate.ts,project,Shared npm and Bun c8 launcher
+  test/coverage-gate.test.ts,project,Real constrained c8 and report invalidation fixture
+tests[1]{command,scope,timeout_seconds,provenance{author,created_at,source_kind,source_ref}}:
+  node --test --test-concurrency=2 test/coverage-gate.test.ts test/identity-audit.test.ts,project,600,codex-agent,"2026-12-16T02:07:54.165Z",local_mutation,perf/c8-incremental-1216
+docs[1]{path,scope,note}:
+  docs/ci-tiers.md,project,Coverage and release gate CI topology
+github_close_reason: ""
+github_closed_at: ""
+github_created_at: "2026-12-14T14:45:54Z"
+github_link_only: false
+github_number: 492
+github_release: ""
+github_state: open
+github_state_reason: unspecified
+github_updated_at: "2026-12-15T15:38:40Z"
+github_url: "https://github.com/unbraind/pm-ops/issues/492"
+body: "pm-ops #491 exposed a c8 reporting failure after Node had finished executing the tests. In c8 12, the default synchronous reporter parses and retains all raw V8 reports before applying its source filters. The same reporter mode is selected by the package gates below on their public default branches.\n\n| Package | Coverage entry points |\n| --- | --- |\n| `pm-brand` | [`scripts/coverage.ts`](https://github.com/unbraind/pm-brand/blob/fe034e02cd55ce06b094d44404cc1fd753c10448/scripts/coverage.ts) |\n| `pm-context` | [`package.json`](https://github.com/unbraind/pm-context/blob/599a40a4430dd79c06af28479c46ab3cad3ad758/package.json) |\n| `pm-evidence` | [`scripts/coverage-gate.ts`](https://github.com/unbraind/pm-evidence/blob/b135df1692d60cd7b18a6b91ed6a2bbf4b5801ca/scripts/coverage-gate.ts) |\n| `pm-http` | [`scripts/coverage-gate.ts`](https://github.com/unbraind/pm-http/blob/eec9776f1895937956f6e079a340c1652d7c5f91/scripts/coverage-gate.ts) |\n| `pm-hypothesis` | [`scripts/coverage-gate.ts`](https://github.com/unbraind/pm-hypothesis/blob/579c94cfc493c7bee05f0c9589f6f290a53e2f13/scripts/coverage-gate.ts) |\n| `pm-jev` | [`package.json`](https://github.com/unbraind/pm-jev/blob/5684bf69e2a4735cf7799d1214a9316c6be70232/package.json) |\n| `pm-lint` | [`scripts/coverage-gate.ts`](https://github.com/unbraind/pm-lint/blob/45611688ed55a6de588b42ead740d38f9bc6d3ef/scripts/coverage-gate.ts) |\n| `pm-memory` | [`scripts/coverage-gate.ts`](https://github.com/unbraind/pm-memory/blob/538e7905adc00e4e12a07d30a2eb7da51bbb5fda/scripts/coverage-gate.ts) |\n| `pm-review` | [`scripts/coverage-gate.ts`](https://github.com/unbraind/pm-review/blob/c2851adabe3b683ccfe3bc1a4c0ea79b5bbdfc5f/scripts/coverage-gate.ts) |\n| `pm-rlm` | [`scripts/coverage-gate.ts`](https://github.com/unbraind/pm-rlm/blob/611257e954c088808a4318db7a64f8e853587f0a/scripts/coverage-gate.ts) |\n| `pm-slack-standup` | [`scripts/coverage-gate.ts`](https://github.com/unbraind/pm-slack-standup/blob/51501e5466f6259aa6dc4f95c36a0c4e8fd35fe5/scripts/coverage-gate.ts) |\n| `pm-vcs` | [`package.json`](https://github.com/unbraind/pm-vcs/blob/3b3940fbbc1758610a58a590572d0d3e11231068/package.json), [`scripts/coverage-gate.ts`](https://github.com/unbraind/pm-vcs/blob/3b3940fbbc1758610a58a590572d0d3e11231068/scripts/coverage-gate.ts) |\n| `pm-web` | [`scripts/coverage-gate.ts`](https://github.com/unbraind/pm-web/blob/f93cc9772e565e2e8100026b2a68778cdf255f9b/scripts/coverage-gate.ts) |\n\nThe pm-vcs entry points include the standalone coverage command, per-shard coverage, and the final shard report. Each entry point should be assessed with its own inputs and report formats.\n\n- Exercise the affected reporter modes against a constrained-heap fixture or a representative raw V8 corpus.\n- Select c8's incremental merge wherever the gate uses the default batch merge.\n- Verify each gate's existing source scope, thresholds, failure behavior, and report formats. Record a before-and-after heap measurement for affected full workloads."

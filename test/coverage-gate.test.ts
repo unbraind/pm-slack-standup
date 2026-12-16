@@ -1,6 +1,6 @@
 /** Exercise the coverage gate with real Node tests in disposable source trees. */
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -119,5 +119,71 @@ test("direct invocation sets success status while imports leave status untouched
       assert.equal(runIfMain([process.execPath, import.meta.filename], import.meta.url, root), true);
       assert.equal(process.exitCode, 0);
     } finally { process.exitCode = previousStatus; }
+  });
+});
+
+test("coverage gate merges split process coverage within a constrained reporter heap", () => {
+  // Excluded runtime counters make the batch loader exceed the reporter heap.
+  const ranges = Array.from({ length: 80_000 }, (_, offset) => ({
+    startOffset: offset, endOffset: offset + 1, count: offset % 2,
+  }));
+  const noise = JSON.stringify({ result: [{
+    scriptId: "1", url: "node:coverage-fixture-unmeasured",
+    functions: [{ functionName: "unmeasured", isBlockCoverage: true, ranges: [
+      { startOffset: 0, endOffset: ranges.length, count: 1 }, ...ranges,
+    ] }],
+  }] });
+  const source = [
+    "export function choose(left: boolean): number {",
+    "  if (left) return 1;",
+    "  return 2;",
+    "}",
+    "",
+  ].join("\n");
+  const imports = [
+    'import assert from "node:assert/strict";',
+    'import test from "node:test";',
+    'import { choose } from "../scripts/choose.ts";',
+  ];
+  const left = [
+    ...imports,
+    'import { linkSync } from "node:fs";',
+    'import { join } from "node:path";',
+    'test("left branch", () => assert.equal(choose(true), 1));',
+    'const counters = process.env.NODE_V8_COVERAGE;',
+    'assert.ok(counters);',
+    'for (let index = 0; index < 24; index++) {',
+    '  linkSync(new URL("../noise.json", import.meta.url), join(counters, `noise-${index}.json`));',
+    '}',
+    '',
+  ].join("\n");
+  const right = [...imports, 'test("right branch", () => assert.equal(choose(false), 2));', ''].join("\n");
+  fixture((root) => {
+    const rightPath = join(root, "test", "right.test.ts");
+    writeFileSync(join(root, "scripts", "choose.ts"), source);
+    writeFileSync(join(root, "noise.json"), noise);
+    writeFileSync(join(root, "test", "left.test.ts"), left);
+    writeFileSync(rightPath, right);
+
+    const previousOptions = process.env.NODE_OPTIONS;
+    process.env.NODE_OPTIONS = [previousOptions, "--max-old-space-size=64"].filter(Boolean).join(" ");
+    const reports = [join(root, "coverage", "coverage-summary.json"), join(root, "coverage", "lcov.info")];
+    try {
+      assert.equal(runGate(root), 0);
+      assert.ok(reports.every((report) => existsSync(report)));
+
+      rmSync(rightPath);
+      try {
+        assert.equal(runGate(root), 1);
+        assert.ok(reports.every((report) => !existsSync(report)));
+      } finally {
+        writeFileSync(rightPath, right);
+      }
+      assert.equal(runGate(root), 0);
+      assert.ok(reports.every((report) => existsSync(report)));
+    } finally {
+      if (previousOptions === undefined) delete process.env.NODE_OPTIONS;
+      else process.env.NODE_OPTIONS = previousOptions;
+    }
   });
 });
