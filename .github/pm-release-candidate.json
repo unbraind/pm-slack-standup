@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "repository": "unbraind/pm-slack-standup",
-  "baseSha": "bd93e86f127c5b1180b2c2c8ec14dec1b50cd248",
-  "version": "2026.12.22",
-  "runId": 50996973311,
+  "baseSha": "2ffc0c65e41983c9ebb2008fef5ebbe25b5d71c1",
+  "version": "2026.12.23",
+  "runId": 51275263532,
   "runAttempt": 1,
   "configDigest": "19f861084767fcd1b42ece3bc60c873d40cadd652aba909211d2aaf4f1e1ede6"
 }
