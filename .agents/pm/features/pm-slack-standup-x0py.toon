@@ -2,14 +2,19 @@ id: pm-slack-standup-x0py
 title: Verify the mutation journal once per standup window
 description: "Verifying each SDK page replays every selected history stream repeatedly. A 6,951-event tracker took seven full verifications to page the journal. Keep the full scan for backdated appends and certify all of its events against one authoritative verification pass on a quiet tracker."
 type: Feature
-status: in_progress
+status: closed
 priority: 3
 tags[2]: performance,reporting-window
 created_at: "2026-10-31T03:12:40.041Z"
-updated_at: "2026-12-24T02:35:49.403Z"
+updated_at: "2026-12-24T02:46:37.108Z"
+closed_at: "2026-12-24T02:46:37.095Z"
+completed_at: "2026-12-24T02:46:37.095Z"
 author: codex
 acceptance_criteria: "Verify the captured journal once on a quiet uncapped run, with one authoritative SDK check for capped runs; Keep gap and regression checks and deliver unseen appends on later scans; Preserve packet and restart equality against main with runnable race tests"
-comments[11]:
+resolution: The scan keeps the records the SDK returned and verifies exactly these per stream after paging; a capped run adds one SDK verification for unread streams.
+expected_result: One verification per window run with the guarantees and packets of main.
+actual_result: "On 6,951 events the median falls from 14.05 s to 4.18 s and packets stay byte for byte equal; one verification still grows with the journal."
+comments[12]:
   - created_at: "2026-12-24T01:53:36.364Z"
     author: codex-sol
     text: "A timestamp-ordered retained cursor cannot safely skip old pages: a new stream entry can be backdated before that cursor. Keep scanning from the start and remove repeated full verification without weakening the coverage checks."
@@ -45,6 +50,9 @@ comments[11]:
   - created_at: "2026-12-24T02:33:41.010Z"
     author: codex-sol
     text: "The six requested scratch races matched main at the tested injection points. A separate same-length rewrite produced two individually valid versions of a stream whose captured records did not form a chain. Main accepted the combined pages, and the captured-record verifier refused them. The public example reproduced the 15,036-byte packet. Typecheck, builds, lint, duplication, docstrings, docs and contract tests, canonical-reader, changelog, release-date, publish-attestation and pack dry-run checks passed."
+  - created_at: "2026-12-24T02:46:35.354Z"
+    author: claude-orchestrator
+    text: "Orchestrator review: old and new package, both packed and installed on two copies of the real pm-ops tracker (6,951 events, 318 streams, busy host): 63 to 75 s before, 15 to 23 s after, packet bytes identical in preview and delivery, a corrupt chain refuses with exit 2 and the same text, also when capped."
 files[4]{path,scope}:
   index.ts,project
   reporting-window.ts,project
@@ -55,4 +63,5 @@ tests[1]{command,scope,timeout_seconds,provenance{author,created_at,source_kind,
 docs[2]{path,scope}:
   docs/reporting-window-validation.md,project
   README.md,project
+close_reason: Fixed the standup window to verify the history once per run instead of once per page
 body: ""
