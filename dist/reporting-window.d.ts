@@ -253,7 +253,7 @@ export declare function scanStandupWindowEvents(readPage: StandupWindowPageReade
 /**
  * Verify the records returned by the SDK pager before a scan can be used.
  * A missing offset leaves only the preceding prefix available for replay.
- * A capped scan also checks the unread journal through the SDK.
+ * Unread pages and records behind a gap are checked through the SDK once.
  * @param pmRoot - Explicit SDK tracker root.
  * @param boundary - Previously admitted boundary, if any.
  * @param maxEvents - Window event cap.

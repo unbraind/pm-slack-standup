@@ -18,8 +18,9 @@ packet before requesting the next window with the same output file.
 The SDK page reader starts at the beginning even with a retained cursor because
 an append can sort before it. The reader keeps the SDK's full records at their
 stream offsets and verifies each contiguous prefix after paging. A detected
-offset gap still produces an incomplete packet. After a cap stops paging, one
-authoritative SDK verification also covers unread streams. The command certifies
+offset gap still produces an incomplete packet. When pages stay
+unread or a stream has a gap, one authoritative SDK verification also covers the
+remaining records. The command certifies
 the current item corpus before rendering. The scan reports
 `authoritative_history` as it did on main.
 
@@ -29,8 +30,8 @@ count by one and left the scan identical. The empty chain has no integrity
 assertions. A malformed line in that same file refused through both SDK paging
 modes. Capped scans retain the authoritative check, which also catches a corrupt
 chain on an unread page. During an uncapped scan with an offset gap, records
-beyond that gap cannot be replayed as one chain. The scan verifies the available
-prefix and remains incomplete.
+beyond that gap cannot be replayed as one chain. The SDK check covers
+them on disk, and the scan remains incomplete.
 
 The unverified SDK projection canonicalizes timestamps in full records. On pm
 CLI 2026.12.15, a sealed record with a valid `+01:00` timestamp passed native

@@ -72,7 +72,8 @@ test("quiet one-, two-, many-page and capped windows verify after paging", async
   const fixture = await runtimeFixture();
   const id = fixture.items[0].id;
   try {
-    for (const [extra, expectedPages, cap] of [[0, 1, 10000], [1000, 2, 10000], [3000, 5, 10000], [0, 1, 1]]) {
+    // The first cap is exceeded on the only page; the last one leaves pages unread.
+    for (const [extra, expectedPages, cap, sdkChecks] of [[0, 1, 1, 0], [0, 1, 10000, 0], [1000, 2, 10000, 0], [3000, 5, 10000, 0], [0, 1, 1, 1]]) {
       await appendUpdates(fixture, id, extra, forward);
       const pageLimits: number[] = [];
       const verifiedReads: number[] = [];
@@ -93,8 +94,8 @@ test("quiet one-, two-, many-page and capped windows verify after paging", async
           return verifyHistoryEntries(entries);
         },
       });
-      assert.deepEqual(pageLimits, [...Array.from({ length: expectedPages }, () => 1000), ...(cap === 1 ? [1] : [])]);
-      assert.deepEqual(verifiedReads, cap === 1 ? [1] : []);
+      assert.deepEqual(pageLimits, [...Array.from({ length: expectedPages }, () => 1000), ...Array.from({ length: sdkChecks }, () => 1)]);
+      assert.equal(verifiedReads.length, sdkChecks);
       assert.equal(verified.flat().length, scan.totalEvents);
       assert.equal(verified.length, scan.maxOffsets.size);
       assert.equal(scan.pages, expectedPages);
@@ -222,6 +223,23 @@ test("verified pages still report an already visible offset gap as incomplete", 
     });
     assert.deepEqual(scan.gapStreams, [id]);
     assert.equal(Math.max(...sizes), 1101, "the later offset stays outside the verified prefix");
+  } finally { await removeRuntimeFixture(fixture); }
+});
+
+test("a corrupt record behind an offset gap refuses instead of being counted", async () => {
+  const fixture = await runtimeFixture();
+  const id = fixture.items[0].id;
+  try {
+    await appendUpdates(fixture, id, 1100, early);
+    const sdk = raceAfterPage(fixture, async () => {
+      await appendUpdates(fixture, id, 1, backdated);
+      await appendUpdates(fixture, id, 1, forward);
+      const path = getHistoryPath(fixture.pmRoot, id);
+      const { entries } = await readHistorySnapshot(path, id);
+      entries.at(-1)!.record_hash = "0".repeat(64);
+      writeFileSync(path, entries.map((entry) => JSON.stringify(entry) + "\n").join(""));
+    });
+    await assert.rejects(readVerifiedStandupWindowEvents(fixture.pmRoot, null, 10000, sdk), refused);
   } finally { await removeRuntimeFixture(fixture); }
 });
 

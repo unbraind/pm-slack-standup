@@ -411,8 +411,8 @@ skip work between reports:
   items or declared decision requests, are named in `unsectioned_items`.
 - Each run pages from the start to catch backdated appends, holds the journal's
   records in memory, and verifies the captured streams once after paging.
-  `--max-events` can stop paging early, and one SDK verification still checks
-  every stream before a capped packet is shown. Verification still grows with
+  If `--max-events` leaves pages unread, or a stream has an offset gap, one SDK
+  verification checks every stream before the packet is shown. Verification still grows with
   the journal.
 
 With pm CLI 2026.12.23, a warm-index preview of 6,951 events across 110 streams

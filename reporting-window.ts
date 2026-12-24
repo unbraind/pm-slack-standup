@@ -599,7 +599,7 @@ async function verifyWindowPrefix(
 /**
  * Verify the records returned by the SDK pager before a scan can be used.
  * A missing offset leaves only the preceding prefix available for replay.
- * A capped scan also checks the unread journal through the SDK.
+ * Unread pages and records behind a gap are checked through the SDK once.
  * @param pmRoot - Explicit SDK tracker root.
  * @param boundary - Previously admitted boundary, if any.
  * @param maxEvents - Window event cap.
@@ -613,9 +613,11 @@ export async function readVerifiedStandupWindowEvents(
   sdk = { listMutationEvents, verifyHistoryEntries },
 ): Promise<StandupWindowEventScan> {
   const streams = new Map<string, HistoryEntry[]>();
+  let unchecked = false;
   const scan = await scanStandupWindowEvents(async (since) => {
     try {
       const page = await sdk.listMutationEvents({ pmRoot, since, limit: 1000, full: true });
+      unchecked = page.has_more;
       const events = page.events.map(({ entry, ...event }) => {
         const entries = streams.get(event.item_id) ?? [];
         const offset = event.version - 1;
@@ -633,10 +635,11 @@ export async function readVerifiedStandupWindowEvents(
     for (const [id, entries] of streams) {
       // Timestamp order can deliver a backdated record before its predecessors.
       const gap = entries.findIndex((entry) => entry === undefined);
+      if (gap !== -1) unchecked = true;
       const prefix = gap === -1 ? entries : entries.slice(0, gap);
       if (prefix.length > 0) await verifyWindowPrefix(pmRoot, id, prefix, sdk.verifyHistoryEntries);
     }
-    if (scan.capped) await sdk.listMutationEvents({ pmRoot, limit: 1, verify: true });
+    if (unchecked) await sdk.listMutationEvents({ pmRoot, limit: 1, verify: true });
   } catch {
     throw new ProgressRefusal("history_unavailable");
   }
