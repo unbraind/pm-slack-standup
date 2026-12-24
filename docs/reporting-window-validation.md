@@ -13,36 +13,68 @@ is unchanged.
 Use a separate cursor for each independent reporting consumer. Consume a delivered
 packet before requesting the next window with the same output file.
 
-The SDK page reader starts at the beginning even with a retained cursor. A
-new append can sort before that cursor. After the last page used by the scan,
-`readVerifiedStandupWindowEvents` reads each authoritative stream through the
-SDK and verifies its chain once on a quiet tracker. The scan compares full
-record digests at each stream/version and checks for unseen records in the
-scanned prefix. This also covers capped scans and chains outside the window.
-Forward events discovered during verification trigger a fresh scan. A changed
-or missing paged record, or an unexplained hole in the scanned prefix, returns
-`history_unavailable` before packet delivery or boundary admission. Detected
-offset gaps and retained coverage regressions still produce incomplete
-packets. The command certifies the current item corpus before rendering.
+## Verifying the captured journal
 
-`test/reporting-window-verification.test.ts` counts page reads and actual SDK
-chain checks for one, two and five pages, and for a capped scan. Its
-scratch-tracker races cover same-length rewrites, truncation and regrowth,
-native compaction, stream loss, a backdated append with no visible offset gap,
-and corruption outside the window. It also compares packet bytes and retained
-coverage against the verified-per-page implementation across three pages with
-late, deleted and canceled work.
+The SDK page reader starts at the beginning even with a retained cursor because
+an append can sort before it. The reader keeps the SDK's full records at their
+stream offsets and verifies each contiguous prefix after paging. A detected
+offset gap still produces an incomplete packet. After a cap stops paging, one
+authoritative SDK verification also covers unread streams. The command certifies
+the current item corpus before rendering. The scan reports
+`authoritative_history` as it did on main.
 
-In a disposable copy, the rewrite and regrowth tests failed without digest
-comparison. Compaction and stream-loss tests failed without history matching,
-and backdated append and corruption tests failed without the prefix and chain
-checks. The checks for verification count, cap protection, forward
-continuation, offset gaps, retained regression, timestamp precision, and
-packet parity also failed with their protections removed. All 13 break-it
-checks passed after restoration.
+The verified SDK pager also checks files that contribute zero events. A scratch
+tracker with an extra whitespace-only stream increased the SDK's verified stream
+count by one and left the scan identical. The empty chain has no integrity
+assertions. A malformed line in that same file refused through both SDK paging
+modes. Capped scans retain the authoritative check, which also catches a corrupt
+chain on an unread page. During an uncapped scan with an offset gap, records
+beyond that gap cannot be replayed as one chain. The scan verifies the available
+prefix and remains incomplete.
 
-The scoped in-process gate passed 261 tests with 100% lines, statements,
-branches and functions for both changed runtime files.
+The unverified SDK projection canonicalizes timestamps in full records. On pm
+CLI 2026.12.15, a sealed record with a valid `+01:00` timestamp passed native
+verification and its projected record failed with `record_hash_mismatch`. To
+preserve main's behavior, a seal mismatch triggers a read of that stream only.
+The SDK must verify the recorded prefix and its projection must exactly equal
+the captured prefix. If the original prefix has changed or its seal is corrupt,
+the report refuses. Ordinary canonical records use the captured projection
+directly. The remaining SDK behavior is tracked in
+[pm-slack-standup-sdk-recorded-timestamp](../.agents/pm/issues/pm-slack-standup-sdk-recorded-timestamp.toon).
+
+The scratch races compare the complete scan with main's verified-per-page
+reader. The three-page packet test also compares emitted bytes and retained
+coverage with main after late appends and item deletion and cancellation.
+
+| Injected change | Main and updated scan |
+| --- | --- |
+| Same-length rewrite between pages | Keep the records already returned by the first page. |
+| Same-length rewrite that stitches two valid chains into an invalid one | Main accepts the pages after verifying each current journal. The updated scan refuses the captured chain. |
+| Truncation and regrowth between pages | Keep the records already returned by the first page. |
+| Native compaction after the last page | Keep the records already returned. |
+| Remove a stream between pages before its first offset was read | Return the remaining observed offsets as an incomplete `stream_offset_gap`. |
+| Append behind the cursor between pages with no visible offset gap | Finish the current scan. The next window reports the append once as late work. |
+| Append forward after the last page | Finish the current scan. The next window reports the append once as forward work. |
+
+Ten disposable-copy break-it checks failed with the relevant behavior removed
+and passed after restoration. They cover per-page verification, replacing
+captured results with a fresh scan, chain corruption, the capped journal
+check, stopping at an offset gap, recorded timestamp recovery and matching,
+duplicate offsets, missing records, and safe JSONL refusal.
+
+Five interleaved warm-index previews per implementation used pm CLI
+2026.12.23 and the same 6,951-event, 110-stream public tracker copy padded with
+native no-op events. All 15 packets matched byte for byte.
+
+| Implementation | Median |
+| --- | ---: |
+| Main, full verification on every page | 14.049 s |
+| First revision, authoritative snapshot comparison | 4.232 s |
+| Captured-record verification | 4.182 s |
+
+The scoped in-process gate passed 262 tests with 100% lines, statements,
+branches and functions for both runtime files. The mixed-chain test also
+passed in process with those counters retained.
 
 ```bash
 PM_TELEMETRY_DISABLED=1 PM_SENTRY_DISABLED=1 TZ=UTC PM_TEST_DEPTH=quick \

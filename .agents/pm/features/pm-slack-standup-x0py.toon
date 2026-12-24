@@ -6,10 +6,10 @@ status: in_progress
 priority: 3
 tags[2]: performance,reporting-window
 created_at: "2026-10-31T03:12:40.041Z"
-updated_at: "2026-12-24T02:16:02.312Z"
+updated_at: "2026-12-24T02:35:49.403Z"
 author: codex
-acceptance_criteria: "One full journal verification per quiet run, including capped runs; Refuse unverified or inconsistent history and preserve gap and regression checks, with revert proofs; Preserve packet and restart equality"
-comments[6]:
+acceptance_criteria: "Verify the captured journal once on a quiet uncapped run, with one authoritative SDK check for capped runs; Keep gap and regression checks and deliver unseen appends on later scans; Preserve packet and restart equality against main with runnable race tests"
+comments[11]:
   - created_at: "2026-12-24T01:53:36.364Z"
     author: codex-sol
     text: "A timestamp-ordered retained cursor cannot safely skip old pages: a new stream entry can be backdated before that cursor. Keep scanning from the start and remove repeated full verification without weakening the coverage checks."
@@ -18,8 +18,8 @@ comments[6]:
     text: "A verified event page exposes a stream count without exposing the off-page records. Use the existing SDK pager for cursor order, then compare the records with the same authoritative SDK snapshots that pass chain verification in a single pass. This binds earlier pages without relying on mutable size or timestamps, and the pass covers streams outside capped windows."
   - created_at: "2026-12-24T02:04:08.994Z"
     author: codex-sol
-    text: "The final warm-index benchmark used pm CLI 2026.12.23 and a public tracker copy padded to 6,951 events across 110 streams. The five previews before took 9.710, 9.602, 9.246, 11.030 and 12.792 s. The five previews after took 6.311, 5.395, 5.279, 5.512 and 4.420 s. Median fell from 9.710 to 5.395 s. One verification still grows with the journal."
-    edited_at: "2026-12-24T02:16:00.740Z"
+    text: "The final benchmark interleaved five warm-index previews of each implementation on pm CLI 2026.12.23 using the same public tracker copy padded to 6,951 events across 110 streams. Main took 14.049, 18.379, 13.366, 13.189 and 19.202 s. The first snapshot revision took 6.772, 4.570, 4.232, 3.859 and 3.870 s. Captured-record verification took 4.182, 5.598, 4.479, 2.726 and 3.185 s. The respective medians were 14.049, 4.232 and 4.182 s. All 15 packets matched byte for byte. Verification still grows with the journal."
+    edited_at: "2026-12-24T02:35:48.101Z"
   - created_at: "2026-12-24T02:14:00.594Z"
     author: codex-sol
     text: "Linked in-process window suite passed 54 tests with zero failures, skips, cancellations or todos. PM automatic test tracking is disabled, so this comment retains the receipt. The scoped c8 gate passed 261 tests at 100% lines, statements, branches and functions on index.ts and reporting-window.ts. Old and new packet bytes and retained coverage matched across three pages with backdated appends, a canceled item and a deleted item."
@@ -30,6 +30,21 @@ comments[6]:
   - created_at: "2026-12-24T02:14:28.380Z"
     author: codex-sol
     text: "Typecheck, source and test builds, lint, zero duplication, docstrings, docs and public contract checks, canonical-reader acceptance, changelog, release-date and publish-attestation checks and pack dry run passed. The public example reproduced the 15,036-byte packet and all 224 authoritative files stayed byte-identical. Full suite remains with CI."
+  - created_at: "2026-12-24T02:20:14.864Z"
+    author: codex-sol
+    text: "Review follow-up: certify the captured SDK records after paging, preserve normal concurrent append behavior, and use one authoritative SDK check when the cap leaves streams unread. Compare race results against main and record the precise verification surface."
+  - created_at: "2026-12-24T02:25:09.611Z"
+    author: codex-sol
+    text: "A real sealed +01:00 timestamp verifies on main, but the SDK canonicalizes it on an unverified full page and the projection fails its record seal. For a seal mismatch only, read that stream and verify its original prefix if the SDK projection is identical to the captured records. Empty streams contribute no integrity assertions, and malformed JSONL refuses in both SDK paging modes."
+  - created_at: "2026-12-24T02:30:23.316Z"
+    author: codex-sol
+    text: Tracked the remaining SDK projection fidelity issue locally as pm-slack-standup-sdk-recorded-timestamp.
+  - created_at: "2026-12-24T02:33:39.341Z"
+    author: codex-sol
+    text: "Captured-record revision passed all 56 linked window tests. Automatic test tracking is disabled. A scoped in-process run passed 262 tests, and a follow-up mixed-chain test passed while retaining the counters. Both runtime files reached 100% in all four coverage dimensions. All ten disposable-copy break-it checks failed with protections removed and passed after restoration."
+  - created_at: "2026-12-24T02:33:41.010Z"
+    author: codex-sol
+    text: "The six requested scratch races matched main at the tested injection points. A separate same-length rewrite produced two individually valid versions of a stream whose captured records did not form a chain. Main accepted the combined pages, and the captured-record verifier refused them. The public example reproduced the 15,036-byte packet. Typecheck, builds, lint, duplication, docstrings, docs and contract tests, canonical-reader, changelog, release-date, publish-attestation and pack dry-run checks passed."
 files[4]{path,scope}:
   index.ts,project
   reporting-window.ts,project

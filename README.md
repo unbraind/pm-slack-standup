@@ -409,16 +409,17 @@ skip work between reports:
 - Sections list every touched item they apply to: `up_next` is not capped at
   the daily top three. Touched items that no section shows, such as canceled
   items or declared decision requests, are named in `unsectioned_items`.
-- Each run pages from the start to catch backdated appends, then verifies every
-  journal stream in one pass on an unchanged tracker. It checks the records
-  read by the scan against the same authoritative snapshots used for
-  verification. `--max-events` can stop paging early, and every stream is still
-  checked before a capped packet is shown. One verification still grows with
+- Each run pages from the start to catch backdated appends, holds the journal's
+  records in memory, and verifies the captured streams once after paging.
+  `--max-events` can stop paging early, and one SDK verification still checks
+  every stream before a capped packet is shown. Verification still grows with
   the journal.
 
 With pm CLI 2026.12.23, a warm-index preview of 6,951 events across 110 streams
-took a median of **9.71 s before** and **5.40 s after** (five runs each). The
-fixture used a public tracker copy padded with native no-op events.
+took a median of **14.05 s on main** and **4.18 s with captured-record
+verification** (five interleaved runs each). The first revision's snapshot
+comparison took **4.23 s** on the same fixture, a public tracker copy padded
+with native no-op events.
 
 ```bash
 # Preview: one window covering the whole journal

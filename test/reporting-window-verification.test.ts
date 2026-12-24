@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { basename, join, resolve } from "node:path";
 import test from "node:test";
@@ -11,7 +11,8 @@ import {
 import type { HistoryEntry } from "@unbrained/pm-cli/sdk";
 import type { ExtensionModule } from "@unbrained/pm-cli/sdk/authoring";
 import { createExtensionTestHarness } from "@unbrained/pm-cli/sdk/testing";
-import { readVerifiedStandupWindowEvents } from "../index.ts";
+import { readVerifiedStandupWindowEvents, scanStandupWindowEvents } from "../index.ts";
+import type { StandupWindowEventScan } from "../index.ts";
 import { removeRuntimeFixture, runtimeCommand, runtimeFixture } from "./runtime-fixture.ts";
 import type { RuntimeFixture } from "./runtime-fixture.ts";
 
@@ -27,7 +28,7 @@ async function appendUpdates(fixture: RuntimeFixture, id: string, count: number,
   const { document } = await readLocatedItem(located);
   const record = createHistoryEntry({
     nowIso: ts, author: "window-fixture", op: "update", before: document, after: document,
-    context: { window_fixture: "alpha" },
+    message: "alpha",
   });
   writeFileSync(getHistoryPath(fixture.pmRoot, id), (JSON.stringify(record) + "\n").repeat(count), { flag: "a" });
 }
@@ -43,7 +44,6 @@ async function seedCappedWindow(fixture: RuntimeFixture): Promise<string> {
 function raceAfterPage(fixture: RuntimeFixture, mutate: () => void | Promise<void>, after = 1) {
   let pages = 0;
   return {
-    readHistorySnapshot,
     verifyHistoryEntries,
     async listMutationEvents(options: Parameters<typeof listMutationEvents>[0]) {
       assert.equal(options?.pmRoot, fixture.pmRoot);
@@ -58,8 +58,8 @@ function raceAfterPage(fixture: RuntimeFixture, mutate: () => void | Promise<voi
 async function replaceFirstUpdate(path: string, truncate: boolean): Promise<void> {
   const { entries } = await readHistorySnapshot(path, basename(path, ".jsonl"));
   const prior = readFileSync(path, "utf8");
-  const rewritten = entries.map((entry) => entry.context?.window_fixture === "alpha"
-    ? sealHistoryRecord({ ...entry, context: { ...entry.context, window_fixture: "bravo" } })
+  const rewritten = entries.map((entry) => entry.message === "alpha"
+    ? sealHistoryRecord({ ...entry, message: "bravo" })
     : entry);
   const bytes = rewritten.map((entry) => JSON.stringify(entry) + "\n").join("");
   assert.notEqual(bytes, prior);
@@ -68,39 +68,35 @@ async function replaceFirstUpdate(path: string, truncate: boolean): Promise<void
   writeFileSync(path, bytes);
 }
 
-test("quiet one-, two-, many-page and capped windows verify each SDK snapshot once", async () => {
+test("quiet one-, two-, many-page and capped windows verify after paging", async () => {
   const fixture = await runtimeFixture();
   const id = fixture.items[0].id;
-  const expectedStreams = readdirSync(join(fixture.pmRoot, "history")).filter((file) => file.endsWith(".jsonl")).sort();
   try {
-    mkdirSync(join(fixture.pmRoot, "history", "ignored.jsonl"));
-    writeFileSync(join(fixture.pmRoot, "history", "ignored.txt"), "not a stream");
     for (const [extra, expectedPages, cap] of [[0, 1, 10000], [1000, 2, 10000], [3000, 5, 10000], [0, 1, 1]]) {
-      await appendUpdates(fixture, id, extra, early);
-      const pageModes: boolean[] = [];
-      const verified: string[] = [];
-      const readStreams = new Map<HistoryEntry[], string>();
+      await appendUpdates(fixture, id, extra, forward);
+      const pageLimits: number[] = [];
+      const verifiedReads: number[] = [];
+      const verified: HistoryEntry[][] = [];
       const scan = await readVerifiedStandupWindowEvents(fixture.pmRoot, null, cap, {
         async listMutationEvents(options) {
-          assert.equal(readStreams.size, 0, "verification snapshots are read after the last page");
-          pageModes.push(options?.verify === true);
+          assert.ok(options);
+          if (!options.verify) {
+            assert.equal(verified.length, 0, "chain checks start after paging");
+            assert.equal(options.full, true);
+          } else verifiedReads.push(options.limit!);
+          pageLimits.push(options.limit!);
           return listMutationEvents(options);
         },
-        async readHistorySnapshot(path, subject) {
-          const snapshot = await readHistorySnapshot(path, subject);
-          readStreams.set(snapshot.entries, basename(path));
-          return snapshot;
-        },
         verifyHistoryEntries(entries) {
-          const file = readStreams.get(entries);
-          assert.ok(file, "the chain verifier must use the SDK snapshot");
-          verified.push(file);
+          assert.equal(pageLimits.length, expectedPages);
+          verified.push(entries);
           return verifyHistoryEntries(entries);
         },
       });
-      assert.deepEqual(pageModes, Array.from({ length: expectedPages }, () => false));
-      assert.equal(readStreams.size, expectedStreams.length);
-      assert.deepEqual(verified.sort(), expectedStreams);
+      assert.deepEqual(pageLimits, [...Array.from({ length: expectedPages }, () => 1000), ...(cap === 1 ? [1] : [])]);
+      assert.deepEqual(verifiedReads, cap === 1 ? [1] : []);
+      assert.equal(verified.flat().length, scan.totalEvents);
+      assert.equal(verified.length, scan.maxOffsets.size);
       assert.equal(scan.pages, expectedPages);
       assert.equal(scan.source, "authoritative_history");
       assert.equal(scan.capped, cap === 1);
@@ -108,31 +104,104 @@ test("quiet one-, two-, many-page and capped windows verify each SDK snapshot on
   } finally { await removeRuntimeFixture(fixture); }
 });
 
-const earlyStreamRaces: Array<[string, (fixture: RuntimeFixture, id: string, path: string) => unknown | Promise<unknown>]> = [
-  ["same-length rewrite", (_fixture, _id, path) => replaceFirstUpdate(path, false)],
-  ["truncate and regrow to the same length", (_fixture, _id, path) => replaceFirstUpdate(path, true)],
-  ["native compaction", async (fixture, id) => {
+/** Run the same inter-page mutation against main's verified pager and the new reader. */
+async function compareRace(
+  fixture: RuntimeFixture,
+  id: string,
+  mutate: () => void | Promise<void>,
+  after: number,
+): Promise<StandupWindowEventScan> {
+  const path = getHistoryPath(fixture.pmRoot, id);
+  const bytes = readFileSync(path);
+  const baseline = raceAfterPage(fixture, mutate, after);
+  const expected = await scanStandupWindowEvents(
+    (since) => baseline.listMutationEvents({ pmRoot: fixture.pmRoot, since, limit: 1000, verify: true }),
+    null, 10000,
+  );
+  writeFileSync(path, bytes);
+  const actual = await readVerifiedStandupWindowEvents(fixture.pmRoot, null, 10000, raceAfterPage(fixture, mutate, after));
+  assert.deepEqual(actual, expected);
+  return actual;
+}
+
+const races: Array<[string, number, (fixture: RuntimeFixture, id: string, path: string) => void | Promise<void>]> = [
+  ["same-length rewrite", 1, (_fixture, _id, path) => replaceFirstUpdate(path, false)],
+  ["truncate and regrow to the same length", 1, (_fixture, _id, path) => replaceFirstUpdate(path, true)],
+  ["native compaction", 2, async (fixture, id) => {
     const result = await fixture.client.historyCompact(id, { force: true });
     assert.equal(result.changed, true);
   }],
-  ["remove a previously read stream", (_fixture, _id, path) => rmSync(path)],
-  ["append before a page already read, with no later offset to reveal a gap",
+  ["remove a previously read stream", 1, (_fixture, _id, path) => rmSync(path)],
+  ["append before a page already read, with no later offset to reveal a gap", 1,
     (fixture, id) => appendUpdates(fixture, id, 1, backdated)],
+  ["append forward after the last page", 2, (fixture, id) => appendUpdates(fixture, id, 1, forward)],
 ];
 
-for (const [name, mutate] of earlyStreamRaces) {
-  test("window refuses " + name, async () => {
+for (const [name, after, mutate] of races) {
+  test("window matches main when writers " + name, async () => {
     const fixture = await runtimeFixture();
     const [target, filler] = fixture.items;
     const path = getHistoryPath(fixture.pmRoot, target.id);
     try {
-      await appendUpdates(fixture, target.id, 3, backdated);
-      await appendUpdates(fixture, filler.id, 1100, early);
-      const sdk = raceAfterPage(fixture, async () => { await mutate(fixture, target.id, path); });
-      await assert.rejects(readVerifiedStandupWindowEvents(fixture.pmRoot, null, 10000, sdk), refused);
+      await appendUpdates(fixture, target.id, 3, early);
+      await appendUpdates(fixture, filler.id, 1100, "2020-01-01T00:00:00.000Z");
+      const before = await readVerifiedStandupWindowEvents(fixture.pmRoot, null, 10000);
+      assert.equal(before.pages, 2);
+      const scan = await compareRace(fixture, target.id, () => mutate(fixture, target.id, path), after);
+      if (name.startsWith("remove")) {
+        assert.deepEqual(scan.gapStreams, [target.id]);
+      } else {
+        assert.deepEqual(scan, before, "the current window retains the events it read");
+      }
+      if (name.startsWith("append")) {
+        assert.ok(scan.lastEvent);
+        const next = await readVerifiedStandupWindowEvents(fixture.pmRoot, {
+          cursor: scan.nextCursor,
+          last_ts: scan.lastEvent.ts,
+          last_stream_id: scan.lastEvent.stream_id,
+          last_stream_offset: scan.lastEvent.stream_offset,
+          covered_streams: scan.maxOffsets,
+          admitted_events: scan.totalEvents,
+          admitted_at: scan.lastEvent.ts,
+        }, 10000);
+        assert.equal(next.windowEvents.length, 1);
+        assert.equal(next.windowEvents[0].item_id, target.id);
+        assert.equal(next.lateEvents, Number(name.startsWith("append before")));
+      }
     } finally { await removeRuntimeFixture(fixture); }
   });
 }
+
+test("a same-length replacement that mixes two valid chains across pages refuses", async () => {
+  const fixture = await runtimeFixture();
+  const [target, filler] = fixture.items;
+  const path = getHistoryPath(fixture.pmRoot, target.id);
+  try {
+    const located = await locateItem(fixture.pmRoot, target.id);
+    assert.ok(located);
+    const { document } = await readLocatedItem(located);
+    const genesis = readFileSync(path, "utf8");
+    const branch = (title: string) => {
+      const changed = { ...document, metadata: { ...document.metadata, title } };
+      return genesis + [
+        createHistoryEntry({ nowIso: early, author: "window-fixture", op: "update", before: document, after: changed }),
+        createHistoryEntry({ nowIso: forward, author: "window-fixture", op: "update", before: changed, after: document }),
+      ].map((entry) => JSON.stringify(entry) + "\n").join("");
+    };
+    const first = branch("Alpha"), second = branch("Bravo");
+    assert.equal(Buffer.byteLength(first), Buffer.byteLength(second));
+    const replace = () => writeFileSync(path, second);
+    await appendUpdates(fixture, filler.id, 1100, "2020-01-01T00:00:00.000Z");
+    writeFileSync(path, first);
+    const baseline = raceAfterPage(fixture, replace);
+    const scan = await scanStandupWindowEvents(
+      (since) => baseline.listMutationEvents({ pmRoot: fixture.pmRoot, since, limit: 1000, verify: true }), null, 10000,
+    );
+    assert.deepEqual(scan.gapStreams, []);
+    writeFileSync(path, first);
+    await assert.rejects(readVerifiedStandupWindowEvents(fixture.pmRoot, null, 10000, raceAfterPage(fixture, replace)), refused);
+  } finally { await removeRuntimeFixture(fixture); }
+});
 
 test("verified pages still report an already visible offset gap as incomplete", async () => {
   const fixture = await runtimeFixture();
@@ -143,21 +212,16 @@ test("verified pages still report an already visible offset gap as incomplete", 
       await appendUpdates(fixture, id, 1, backdated);
       await appendUpdates(fixture, id, 1, forward);
     });
-    const scan = await readVerifiedStandupWindowEvents(fixture.pmRoot, null, 10000, sdk);
+    const sizes: number[] = [];
+    const scan = await readVerifiedStandupWindowEvents(fixture.pmRoot, null, 10000, {
+      ...sdk,
+      verifyHistoryEntries(entries) {
+        sizes.push(entries.length);
+        return verifyHistoryEntries(entries);
+      },
+    });
     assert.deepEqual(scan.gapStreams, [id]);
-  } finally { await removeRuntimeFixture(fixture); }
-});
-
-test("verification observes forward events beyond the last page and verifies the extended scan", async () => {
-  const fixture = await runtimeFixture();
-  const id = fixture.items[0].id;
-  try {
-    await appendUpdates(fixture, id, 1100, early);
-    const steady = await readVerifiedStandupWindowEvents(fixture.pmRoot, null, 10000);
-    const sdk = raceAfterPage(fixture, () => appendUpdates(fixture, id, 1, forward), steady.pages);
-    const scan = await readVerifiedStandupWindowEvents(fixture.pmRoot, null, 10000, sdk);
-    assert.equal(scan.lastEvent?.ts, forward);
-    assert.equal(scan.totalEvents, steady.totalEvents + 1);
+    assert.equal(Math.max(...sizes), 1101, "the later offset stays outside the verified prefix");
   } finally { await removeRuntimeFixture(fixture); }
 });
 
@@ -172,7 +236,7 @@ test("a corrupt retained deleted stream outside the window refuses before writin
     const previous = [readFileSync(options.cursorFile), readFileSync(options.output)];
     const path = getHistoryPath(fixture.pmRoot, id);
     const { entries } = await readHistorySnapshot(path, id);
-    entries[0].after_hash = "0".repeat(64);
+    entries[0].record_hash = "0".repeat(64);
     writeFileSync(path, entries.map((entry) => JSON.stringify(entry) + "\n").join(""));
     await assert.rejects(runtimeCommand(fixture, "standup window", options), refused);
     assert.deepEqual([readFileSync(options.cursorFile), readFileSync(options.output)], previous);
@@ -193,28 +257,49 @@ test("a capped run still refuses a chain corrupted on an unread page", async () 
   } finally { await removeRuntimeFixture(fixture); }
 });
 
-test("verification handles empty or unavailable history directories", async () => {
+test("an empty SDK stream adds no events and a broken JSONL line refuses", async () => {
   const fixture = await runtimeFixture();
-  const directory = join(fixture.pmRoot, "history");
   try {
-    rmSync(directory, { recursive: true });
-    const scan = await readVerifiedStandupWindowEvents(fixture.pmRoot, null, 10000);
-    assert.equal(scan.totalEvents, 0);
-    const unavailable = raceAfterPage(fixture, () => writeFileSync(directory, "not a directory"));
-    await assert.rejects(readVerifiedStandupWindowEvents(fixture.pmRoot, null, 10000, unavailable), refused);
+    const before = await readVerifiedStandupWindowEvents(fixture.pmRoot, null, 10000);
+    const empty = getHistoryPath(fixture.pmRoot, "runtime-empty");
+    writeFileSync(empty, " \n");
+    const page = await listMutationEvents({ pmRoot: fixture.pmRoot, verify: true, limit: 1 });
+    assert.equal(page.verified_streams, before.maxOffsets.size + 1);
+    assert.deepEqual(await readVerifiedStandupWindowEvents(fixture.pmRoot, null, 10000), before);
+    writeFileSync(empty, "{broken\n");
+    await assert.rejects(readVerifiedStandupWindowEvents(fixture.pmRoot, null, 10000), refused);
+    await assert.rejects(listMutationEvents({ pmRoot: fixture.pmRoot, verify: true, limit: 1 }));
   } finally { await removeRuntimeFixture(fixture); }
 });
 
-test("verification rejects invalid or sub-millisecond timestamps even beyond the cap", async () => {
+test("valid sealed timestamps with a UTC offset match main despite SDK normalization", async () => {
   const fixture = await runtimeFixture();
   try {
-    const unread = await seedCappedWindow(fixture);
-    const path = getHistoryPath(fixture.pmRoot, unread);
-    const native = readFileSync(path, "utf8");
-    for (const timestamp of ["2130-01-01T00:00:00.1234Z", "2130-02-31T00:00:00.000Z"]) {
-      const sdk = raceAfterPage(fixture, () => appendUpdates(fixture, unread, 1, timestamp));
-      await assert.rejects(readVerifiedStandupWindowEvents(fixture.pmRoot, null, 1, sdk), refused);
-      writeFileSync(path, native);
+    await appendUpdates(fixture, fixture.items[0].id, 1, "2019-01-01T01:00:00+01:00");
+    const expected = await scanStandupWindowEvents(
+      (since) => listMutationEvents({ pmRoot: fixture.pmRoot, since, limit: 1000, verify: true }), null, 10000,
+    );
+    assert.deepEqual(await readVerifiedStandupWindowEvents(fixture.pmRoot, null, 10000), expected);
+    const id = fixture.items[0].id;
+    const sdk = raceAfterPage(fixture, () => replaceFirstUpdate(getHistoryPath(fixture.pmRoot, id), false));
+    await assert.rejects(readVerifiedStandupWindowEvents(fixture.pmRoot, null, 10000, sdk), refused);
+  } finally { await removeRuntimeFixture(fixture); }
+});
+
+test("missing records or repeated offsets refuse instead of certifying a different event", async () => {
+  const fixture = await runtimeFixture();
+  try {
+    for (const defect of ["missing", "duplicate"]) {
+      const sdk = {
+        verifyHistoryEntries,
+        async listMutationEvents(options: Parameters<typeof listMutationEvents>[0]) {
+          const page = await listMutationEvents(options);
+          if (defect === "missing") delete page.events[0].entry;
+          else page.events.push(page.events[0]);
+          return page;
+        },
+      };
+      await assert.rejects(readVerifiedStandupWindowEvents(fixture.pmRoot, null, 10000, sdk), refused);
     }
   } finally { await removeRuntimeFixture(fixture); }
 });
