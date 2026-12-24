@@ -21,14 +21,17 @@
 
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { readdir } from "node:fs/promises";
+import { dirname, join, resolve } from "node:path";
 
 import {
-  acquireLockLease, createPmCliExpectedError, EXIT_CODE, isPmCliExpectedError,
+  acquireLockLease, createPmCliExpectedError, EXIT_CODE, getHistoryPath, isErrnoError, isPmCliExpectedError,
+  listMutationEvents, readHistorySnapshot, verifyHistoryEntries,
   writeFileAtomic,
 } from "@unbrained/pm-cli/sdk";
-import type { LockLease, MutationEvent, MutationEventPage } from "@unbrained/pm-cli/sdk";
+import type { HistoryEntry, LockLease, MutationEvent, MutationEventPage } from "@unbrained/pm-cli/sdk";
 import type { SectionKey } from "./index.ts";
+import { ProgressRefusal } from "./progress-refusals.ts";
 
 // ---------------------------------------------------------------------------
 // Refusal contract
@@ -569,6 +572,110 @@ export async function scanStandupWindowEvents(
     windowEvents, lateEvents, workspaceEvents, totalEvents,
     maxOffsets, gapStreams, lastEvent, nextCursor, capped, source, pages,
   };
+}
+
+/** Fingerprint the complete SDK record with its canonical event timestamp. */
+function windowEventDigest(entry: HistoryEntry, ts: string): string {
+  return createHash("sha256").update(JSON.stringify({ ...entry, ts })).digest("hex");
+}
+
+/** Match the SDK event reader's millisecond-precision RFC 3339 timestamp surface. */
+function windowEventTimestamp(entry: HistoryEntry): string {
+  const ts = entry.ts.trim();
+  const date = ts.slice(0, 10);
+  if (!/^\d{4}-\d\d-\d\dT(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,3}0*)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/iu.test(ts)
+    || !new Date(`${date}T00:00:00.000Z`).toISOString().startsWith(date)) {
+    throw new ProgressRefusal("history_unavailable");
+  }
+  return new Date(ts).toISOString();
+}
+
+/**
+ * Certify the pages against the actual snapshot passed to the SDK chain verifier.
+ * The SDK's verified page reports a stream count without exposing the off-page
+ * verified records. Reading each snapshot once binds the comparison and chain
+ * verification to the same records, independent of file size or mtime.
+ * @returns Whether additional forward events appeared during an uncapped scan.
+ */
+async function verifyWindowPages(
+  pmRoot: string,
+  scan: StandupWindowEventScan,
+  seen: ReadonlyMap<string, Map<number, string>>,
+  sdk: { readHistorySnapshot: typeof readHistorySnapshot; verifyHistoryEntries: typeof verifyHistoryEntries },
+): Promise<boolean> {
+  const directory = dirname(getHistoryPath(pmRoot, "_workspace"));
+  const streams = await readdir(directory, { withFileTypes: true }).catch((error: unknown) => {
+    if (isErrnoError(error) && error.code === "ENOENT") return [];
+    throw error;
+  });
+  const gaps = new Set(scan.gapStreams);
+  let matched = 0;
+  let later = false;
+  for (const stream of streams) {
+    if (!stream.isFile() || !stream.name.endsWith(".jsonl")) continue;
+    const id = stream.name.slice(0, -6);
+    const { entries } = await sdk.readHistorySnapshot(join(directory, stream.name), id);
+    if (!sdk.verifyHistoryEntries(entries).ok) throw new ProgressRefusal("history_unavailable");
+    const versions = seen.get(id);
+    for (const [offset, entry] of entries.entries()) {
+      const ts = windowEventTimestamp(entry);
+      const digest = versions?.get(offset + 1);
+      if (digest !== undefined) {
+        if (digest !== windowEventDigest(entry, ts)) throw new ProgressRefusal("history_unavailable");
+        matched += 1;
+      } else if (scan.lastEvent === null || compareStandupWindowPositions({
+        ts, stream_id: id, stream_offset: offset,
+      }, scan.lastEvent) > 0) {
+        later = true;
+      } else if (!gaps.has(id)) {
+        throw new ProgressRefusal("history_unavailable");
+      }
+    }
+  }
+  if (matched !== scan.totalEvents) throw new ProgressRefusal("history_unavailable");
+  return !scan.capped && later;
+}
+
+/**
+ * Read SDK event pages from the journal start and verify their authoritative
+ * streams once after the scan, including when the window cap stops paging.
+ * On a concurrent forward append, rescan so the extended window is also verified.
+ * @param pmRoot - Explicit SDK tracker root.
+ * @param boundary - Previously admitted boundary, if any.
+ * @param maxEvents - Window event cap.
+ * @param sdk - SDK readers, replaceable by callers that instrument their reads.
+ * @returns A scan whose events were matched against verified history.
+ */
+export async function readVerifiedStandupWindowEvents(
+  pmRoot: string,
+  boundary: StandupWindowBoundary | null,
+  maxEvents: number,
+  sdk = { listMutationEvents, readHistorySnapshot, verifyHistoryEntries },
+): Promise<StandupWindowEventScan> {
+  for (;;) {
+    const seen = new Map<string, Map<number, string>>();
+    const scan = await scanStandupWindowEvents(async (since) => {
+      try {
+        const page = await sdk.listMutationEvents({ pmRoot, since, limit: 1000, full: true });
+        const events = page.events.map(({ entry, ...event }) => {
+          const versions = seen.get(event.item_id) ?? new Map<number, string>();
+          seen.set(event.item_id, versions);
+          versions.set(event.version, windowEventDigest(entry!, event.ts));
+          return event;
+        });
+        return { ...page, events };
+      } catch {
+        throw new ProgressRefusal("history_unavailable");
+      }
+    }, boundary, maxEvents);
+    try {
+      if (!await verifyWindowPages(pmRoot, scan, seen, sdk)) {
+        return { ...scan, source: "authoritative_history" };
+      }
+    } catch {
+      throw new ProgressRefusal("history_unavailable");
+    }
+  }
 }
 
 /**

@@ -18,6 +18,7 @@
  * through the pm SDK's mutation-event reader, so the window inherits the
  * SDK's cursor framing, ordering, and integrity refusal behaviour.
  */
+import { listMutationEvents, readHistorySnapshot, verifyHistoryEntries } from "@unbrained/pm-cli/sdk";
 import type { MutationEvent, MutationEventPage } from "@unbrained/pm-cli/sdk";
 import type { SectionKey } from "./index.ts";
 /** Typed refusal codes emitted by the standup window surface. */
@@ -249,6 +250,21 @@ export interface StandupWindowEventScan {
  * @returns The partitioned scan result.
  */
 export declare function scanStandupWindowEvents(readPage: StandupWindowPageReader, boundary: StandupWindowBoundary | null, maxEvents: number): Promise<StandupWindowEventScan>;
+/**
+ * Read SDK event pages from the journal start and verify their authoritative
+ * streams once after the scan, including when the window cap stops paging.
+ * On a concurrent forward append, rescan so the extended window is also verified.
+ * @param pmRoot - Explicit SDK tracker root.
+ * @param boundary - Previously admitted boundary, if any.
+ * @param maxEvents - Window event cap.
+ * @param sdk - SDK readers, replaceable by callers that instrument their reads.
+ * @returns A scan whose events were matched against verified history.
+ */
+export declare function readVerifiedStandupWindowEvents(pmRoot: string, boundary: StandupWindowBoundary | null, maxEvents: number, sdk?: {
+    listMutationEvents: typeof listMutationEvents;
+    readHistorySnapshot: typeof readHistorySnapshot;
+    verifyHistoryEntries: typeof verifyHistoryEntries;
+}): Promise<StandupWindowEventScan>;
 /**
  * Incomplete reasons a scan establishes by itself, before boundary certification.
  * @param scan - The partitioned journal scan.

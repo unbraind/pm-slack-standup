@@ -409,10 +409,16 @@ skip work between reports:
 - Sections list every touched item they apply to: `up_next` is not capped at
   the daily top three. Touched items that no section shows, such as canceled
   items or declared decision requests, are named in `unsectioned_items`.
-- Each run reads and verifies the whole mutation journal, starting from its
-  first page, because coverage and regression checks need every stream. The
-  scan therefore grows linearly with journal size; `--max-events` bounds only
-  the events reported in the window.
+- Each run pages from the start to catch backdated appends, then verifies every
+  journal stream in one pass on an unchanged tracker. It checks the records
+  read by the scan against the same authoritative snapshots used for
+  verification. `--max-events` can stop paging early, and every stream is still
+  checked before a capped packet is shown. One verification still grows with
+  the journal.
+
+With pm CLI 2026.12.23, a warm-index preview of 6,951 events across 110 streams
+took a median of **9.71 s before** and **5.40 s after** (five runs each). The
+fixture used a public tracker copy padded with native no-op events.
 
 ```bash
 # Preview: one window covering the whole journal
@@ -435,9 +441,10 @@ for `standup window`, which also tracks per-stream offsets.
 Typed refusals (`window_cursor_file_missing`, `window_state_unreadable`,
 `window_state_version_unsupported`, `window_state_invalid_shape`,
 `window_max_events_invalid`, `window_state_write_failed`,
-`window_page_cursor_missing`, `window_output_conflict`) carry an operator remedy each; the SDK exports
-`standupWindowRefusalMessage`, the boundary state reader/writer, the journal
-scan, membership, certification and packet helpers, and the
+`window_page_cursor_missing`, `window_output_conflict`) carry an operator remedy each. The SDK exports
+`standupWindowRefusalMessage`, the boundary state reader/writer,
+`readVerifiedStandupWindowEvents`, the page-reader scan, membership,
+certification and packet helpers, and the
 `STANDUP_WINDOW_REFUSAL_REMEDIES` table. See the
 [validation evidence](https://github.com/unbraind/pm-slack-standup/blob/main/docs/reporting-window-validation.md).
 

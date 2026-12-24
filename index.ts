@@ -18,7 +18,7 @@ import type { ProgressOptions } from "./progress-deltas.ts";
 
 import {
   admitStandupWindowBoundary, buildStandupWindowPacket, parseStandupWindowMaxEvents,
-  readStandupWindowBoundary, refuseStandupWindow, scanStandupWindowEvents, standupWindowScanIncompleteReasons,
+  readStandupWindowBoundary, readVerifiedStandupWindowEvents, refuseStandupWindow, standupWindowScanIncompleteReasons,
   standupWindowCoverageRegressions, standupWindowDeletedStreams, standupWindowHasCursorCoverage,
   standupWindowUnknownStreams, withStandupWindowBoundaryLock,
 } from "./reporting-window.ts";
@@ -27,7 +27,7 @@ export * from "./reporting-window.ts";
 
 import {
   certifyCompleteListResult, inspectCompleteListResult, createPmCliExpectedError, EXIT_CODE,
-  listMutationEvents, PmClient, readSettings, resolveRuntimeStatusRegistry, writeFileAtomic,
+  PmClient, readSettings, resolveRuntimeStatusRegistry, writeFileAtomic,
 } from "@unbrained/pm-cli/sdk";
 import type { RuntimeStatusRegistry } from "@unbrained/pm-cli/sdk";
 import { classifyStandupItem, DEFAULT_STATUS_REGISTRY } from "./status-roles.ts";
@@ -2641,13 +2641,7 @@ export default defineExtension({
         refuseStandupWindow("window_output_conflict", "packet output would overwrite the retained boundary.");
       }
       const snapshot = readStandupWindowBoundary(cursorFilePath);
-      // Only the SDK read is wrapped: a history read or verification failure is one safe refusal,
-      // while the scan's own window_* refusals keep their codes.
-      const readVerifiedPage = async (since?: string) => {
-        try { return await listMutationEvents({ pmRoot: ctx.pm_root, since, limit: 1000, verify: true }); }
-        catch { throw new ProgressRefusal("history_unavailable"); }
-      };
-      const scan = await scanStandupWindowEvents(readVerifiedPage, snapshot.boundary, maxEvents);
+      const scan = await readVerifiedStandupWindowEvents(ctx.pm_root, snapshot.boundary, maxEvents);
       // Read the corpus after the scan: a mutation in between lands in a later window instead of being admitted stale.
       const items = await readSdkStandupItems(ctx);
 

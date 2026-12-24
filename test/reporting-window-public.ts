@@ -6,8 +6,8 @@ import { chmodSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { createExtensionTestHarness } from "@unbrained/pm-cli/sdk/testing";
-import { listAllComplete, listMutationEvents } from "@unbrained/pm-cli/sdk";
-import extension, { scanStandupWindowEvents } from "../index.ts";
+import { listAllComplete } from "@unbrained/pm-cli/sdk";
+import extension, { readVerifiedStandupWindowEvents } from "../index.ts";
 import type { StandupWindowPacket } from "../index.ts";
 
 /** Hash every copied authoritative file and make it read-only. */
@@ -37,7 +37,7 @@ const ceiling = process.env.GIT_CEILING_DIRECTORIES;
 process.env.GIT_CEILING_DIRECTORIES = dirname(directory);
 try {
   const corpus = await listAllComplete({}, { pmRoot, cwd: directory, noExtensions: true });
-  const scan = await scanStandupWindowEvents((since) => listMutationEvents({ pmRoot, since, limit: 1000, verify: true }), null, 1000000);
+  const scan = await readVerifiedStandupWindowEvents(pmRoot, null, 1000000);
   const invoke = async (): Promise<StandupWindowPacket> => {
     const receipt = await harness.runCommand({ command: "standup window", pmRoot, options: { "cursor-file": join(directory, "cursor.json"), "no-advance": true } });
     assert.equal(receipt.handled, true);

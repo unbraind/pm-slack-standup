@@ -13,6 +13,48 @@ is unchanged.
 Use a separate cursor for each independent reporting consumer. Consume a delivered
 packet before requesting the next window with the same output file.
 
+The SDK page reader starts at the beginning even with a retained cursor. A
+new append can sort before that cursor. After the last page used by the scan,
+`readVerifiedStandupWindowEvents` reads each authoritative stream through the
+SDK and verifies its chain once on a quiet tracker. The scan compares full
+record digests at each stream/version and checks for unseen records in the
+scanned prefix. This also covers capped scans and chains outside the window.
+Forward events discovered during verification trigger a fresh scan. A changed
+or missing paged record, or an unexplained hole in the scanned prefix, returns
+`history_unavailable` before packet delivery or boundary admission. Detected
+offset gaps and retained coverage regressions still produce incomplete
+packets. The command certifies the current item corpus before rendering.
+
+`test/reporting-window-verification.test.ts` counts page reads and actual SDK
+chain checks for one, two and five pages, and for a capped scan. Its
+scratch-tracker races cover same-length rewrites, truncation and regrowth,
+native compaction, stream loss, a backdated append with no visible offset gap,
+and corruption outside the window. It also compares packet bytes and retained
+coverage against the verified-per-page implementation across three pages with
+late, deleted and canceled work.
+
+In a disposable copy, the rewrite and regrowth tests failed without digest
+comparison. Compaction and stream-loss tests failed without history matching,
+and backdated append and corruption tests failed without the prefix and chain
+checks. The checks for verification count, cap protection, forward
+continuation, offset gaps, retained regression, timestamp precision, and
+packet parity also failed with their protections removed. All 13 break-it
+checks passed after restoration.
+
+The scoped in-process gate passed 261 tests with 100% lines, statements,
+branches and functions for both changed runtime files.
+
+```bash
+PM_TELEMETRY_DISABLED=1 PM_SENTRY_DISABLED=1 TZ=UTC PM_TEST_DEPTH=quick \
+  ./node_modules/.bin/c8 --merge-async --all --extension .ts \
+  --include index.ts --include reporting-window.ts --check-coverage --per-file \
+  --lines 100 --statements 100 --branches 100 --functions 100 \
+  --reporter text --reporter json-summary --reports-dir coverage/window-verify \
+  node --test --test-concurrency=2 test/reporting-window*.test.ts \
+  test/runtime-{coverage,export,isolation,options,receipts,transport}.test.ts \
+  test/{units,complete-list,fetch-all-items,smoke,decision-requests,materialization,progress-deltas,sdk-adoption,unicode-clipping,status-roles,history-readonly,commitment-variance}.test.ts
+```
+
 | Acceptance criterion | Regression evidence | Behavioral revert proof |
 | --- | --- | --- |
 | Restart after rendering produces the same packet | `a restart reproduces the same packet until the boundary is admitted` compares complete packets; `delivery failure retains the old boundary and crash replay preserves the delivered packet` interrupts boundary retention after delivery and compares the recovery packet | Ignoring preview protection makes restart equality fail; restored test passes |
