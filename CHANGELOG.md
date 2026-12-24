@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- Verify the mutation journal once per standup window ([pm-slack-standup-x0py](https://github.com/unbraind/pm-slack-standup/blob/main/.agents/pm/features/pm-slack-standup-x0py.toon))
+
 ### Fixed
 
 - Authenticate CI release lookups and continue merged releases from their tag ([pm-slack-standup-ci-token-continuation](https://github.com/unbraind/pm-slack-standup/blob/main/.agents/pm/issues/pm-slack-standup-ci-token-continuation.toon))

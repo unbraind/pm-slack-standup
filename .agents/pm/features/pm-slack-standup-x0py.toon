@@ -1,12 +1,67 @@
 id: pm-slack-standup-x0py
-title: Resume window scans from a verified journal suffix instead of rescanning every page
-description: "Every pm standup window run reads and verifies the whole mutation journal from the first page, so run time grows linearly with journal size. --max-events bounds only the reported window, not the scan (CodeRabbit on #175)."
+title: Verify the mutation journal once per standup window
+description: "Verifying each SDK page replays every selected history stream repeatedly. A 6,951-event tracker took seven full verifications to page the journal. Keep the full scan for backdated appends and certify all of its events against one authoritative verification pass on a quiet tracker."
 type: Feature
-status: open
+status: closed
 priority: 3
 tags[2]: performance,reporting-window
 created_at: "2026-10-31T03:12:40.041Z"
-updated_at: "2026-10-31T03:12:40.041Z"
+updated_at: "2026-12-24T02:46:37.108Z"
+closed_at: "2026-12-24T02:46:37.095Z"
+completed_at: "2026-12-24T02:46:37.095Z"
 author: codex
-acceptance_criteria: "A window run on an unchanged large journal reads only pages after the retained boundary; Coverage regression and lost-history checks stay certified, with revert proofs; Restart packet equality is preserved"
+acceptance_criteria: "Verify the captured journal once on a quiet uncapped run, with one authoritative SDK check for capped runs; Keep gap and regression checks and deliver unseen appends on later scans; Preserve packet and restart equality against main with runnable race tests"
+resolution: The scan keeps the records the SDK returned and verifies exactly these per stream after paging; a capped run adds one SDK verification for unread streams.
+expected_result: One verification per window run with the guarantees and packets of main.
+actual_result: "On 6,951 events the median falls from 14.05 s to 4.18 s and packets stay byte for byte equal; one verification still grows with the journal."
+comments[12]:
+  - created_at: "2026-12-24T01:53:36.364Z"
+    author: codex-sol
+    text: "A timestamp-ordered retained cursor cannot safely skip old pages: a new stream entry can be backdated before that cursor. Keep scanning from the start and remove repeated full verification without weakening the coverage checks."
+  - created_at: "2026-12-24T02:00:14.632Z"
+    author: codex-sol
+    text: "A verified event page exposes a stream count without exposing the off-page records. Use the existing SDK pager for cursor order, then compare the records with the same authoritative SDK snapshots that pass chain verification in a single pass. This binds earlier pages without relying on mutable size or timestamps, and the pass covers streams outside capped windows."
+  - created_at: "2026-12-24T02:04:08.994Z"
+    author: codex-sol
+    text: "The final benchmark interleaved five warm-index previews of each implementation on pm CLI 2026.12.23 using the same public tracker copy padded to 6,951 events across 110 streams. Main took 14.049, 18.379, 13.366, 13.189 and 19.202 s. The first snapshot revision took 6.772, 4.570, 4.232, 3.859 and 3.870 s. Captured-record verification took 4.182, 5.598, 4.479, 2.726 and 3.185 s. The respective medians were 14.049, 4.232 and 4.182 s. All 15 packets matched byte for byte. Verification still grows with the journal."
+    edited_at: "2026-12-24T02:35:48.101Z"
+  - created_at: "2026-12-24T02:14:00.594Z"
+    author: codex-sol
+    text: "Linked in-process window suite passed 54 tests with zero failures, skips, cancellations or todos. PM automatic test tracking is disabled, so this comment retains the receipt. The scoped c8 gate passed 261 tests at 100% lines, statements, branches and functions on index.ts and reporting-window.ts. Old and new packet bytes and retained coverage matched across three pages with backdated appends, a canceled item and a deleted item."
+    edited_at: "2026-12-24T02:14:26.766Z"
+  - created_at: "2026-12-24T02:14:01.570Z"
+    author: codex-sol
+    text: "All 13 disposable-copy break-it checks failed with protections removed and passed after restoration. They cover repeated page verification, equal-length rewrite, truncation and regrowth, compaction, stream removal, a missed backdated append, chain corruption, capped verification, forward continuation, offset gaps, retained regression, timestamp precision and packet parity."
+  - created_at: "2026-12-24T02:14:28.380Z"
+    author: codex-sol
+    text: "Typecheck, source and test builds, lint, zero duplication, docstrings, docs and public contract checks, canonical-reader acceptance, changelog, release-date and publish-attestation checks and pack dry run passed. The public example reproduced the 15,036-byte packet and all 224 authoritative files stayed byte-identical. Full suite remains with CI."
+  - created_at: "2026-12-24T02:20:14.864Z"
+    author: codex-sol
+    text: "Review follow-up: certify the captured SDK records after paging, preserve normal concurrent append behavior, and use one authoritative SDK check when the cap leaves streams unread. Compare race results against main and record the precise verification surface."
+  - created_at: "2026-12-24T02:25:09.611Z"
+    author: codex-sol
+    text: "A real sealed +01:00 timestamp verifies on main, but the SDK canonicalizes it on an unverified full page and the projection fails its record seal. For a seal mismatch only, read that stream and verify its original prefix if the SDK projection is identical to the captured records. Empty streams contribute no integrity assertions, and malformed JSONL refuses in both SDK paging modes."
+  - created_at: "2026-12-24T02:30:23.316Z"
+    author: codex-sol
+    text: Tracked the remaining SDK projection fidelity issue locally as pm-slack-standup-sdk-recorded-timestamp.
+  - created_at: "2026-12-24T02:33:39.341Z"
+    author: codex-sol
+    text: "Captured-record revision passed all 56 linked window tests. Automatic test tracking is disabled. A scoped in-process run passed 262 tests, and a follow-up mixed-chain test passed while retaining the counters. Both runtime files reached 100% in all four coverage dimensions. All ten disposable-copy break-it checks failed with protections removed and passed after restoration."
+  - created_at: "2026-12-24T02:33:41.010Z"
+    author: codex-sol
+    text: "The six requested scratch races matched main at the tested injection points. A separate same-length rewrite produced two individually valid versions of a stream whose captured records did not form a chain. Main accepted the combined pages, and the captured-record verifier refused them. The public example reproduced the 15,036-byte packet. Typecheck, builds, lint, duplication, docstrings, docs and contract tests, canonical-reader, changelog, release-date, publish-attestation and pack dry-run checks passed."
+  - created_at: "2026-12-24T02:46:35.354Z"
+    author: claude-orchestrator
+    text: "Orchestrator review: old and new package, both packed and installed on two copies of the real pm-ops tracker (6,951 events, 318 streams, busy host): 63 to 75 s before, 15 to 23 s after, packet bytes identical in preview and delivery, a corrupt chain refuses with exit 2 and the same text, also when capped."
+files[4]{path,scope}:
+  index.ts,project
+  reporting-window.ts,project
+  test/reporting-window-public.ts,project
+  test/reporting-window-verification.test.ts,project
+tests[1]{command,scope,timeout_seconds,provenance{author,created_at,source_kind,source_ref}}:
+  node --test --test-concurrency=2 test/reporting-window.test.ts test/reporting-window-property.test.ts test/reporting-window-verification.test.ts,project,180,codex-sol,"2026-12-24T02:04:07.229Z",local_mutation,fix/window-verify-once
+docs[2]{path,scope}:
+  docs/reporting-window-validation.md,project
+  README.md,project
+close_reason: Fixed the standup window to verify the history once per run instead of once per page
 body: ""

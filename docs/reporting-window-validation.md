@@ -13,6 +13,81 @@ is unchanged.
 Use a separate cursor for each independent reporting consumer. Consume a delivered
 packet before requesting the next window with the same output file.
 
+## Verifying the captured journal
+
+The SDK page reader starts at the beginning even with a retained cursor because
+an append can sort before it. The reader keeps the SDK's full records at their
+stream offsets and verifies each contiguous prefix after paging. A detected
+offset gap still produces an incomplete packet. When pages stay
+unread or a stream has a gap, one authoritative SDK verification also covers the
+remaining records. The command certifies
+the current item corpus before rendering. The scan reports
+`authoritative_history` as it did on main.
+
+The verified SDK pager also checks files that contribute zero events. A scratch
+tracker with an extra whitespace-only stream increased the SDK's verified stream
+count by one and left the scan identical. The empty chain has no integrity
+assertions. A malformed line in that same file refused through both SDK paging
+modes. Capped scans retain the authoritative check, which also catches a corrupt
+chain on an unread page. During an uncapped scan with an offset gap, records
+beyond that gap cannot be replayed as one chain. The SDK check covers
+them on disk, and the scan remains incomplete.
+
+The unverified SDK projection canonicalizes timestamps in full records. On pm
+CLI 2026.12.15, a sealed record with a valid `+01:00` timestamp passed native
+verification and its projected record failed with `record_hash_mismatch`. To
+preserve main's behavior, a seal mismatch triggers a read of that stream only.
+The SDK must verify the recorded prefix and its projection must exactly equal
+the captured prefix. If the original prefix has changed or its seal is corrupt,
+the report refuses. Ordinary canonical records use the captured projection
+directly. The remaining SDK behavior is tracked in
+[pm-slack-standup-sdk-recorded-timestamp](../.agents/pm/issues/pm-slack-standup-sdk-recorded-timestamp.toon).
+
+The scratch races compare the complete scan with main's verified-per-page
+reader. The three-page packet test also compares emitted bytes and retained
+coverage with main after late appends and item deletion and cancellation.
+
+| Injected change | Main and updated scan |
+| --- | --- |
+| Same-length rewrite between pages | Keep the records already returned by the first page. |
+| Same-length rewrite that stitches two valid chains into an invalid one | Main accepts the pages after verifying each current journal. The updated scan refuses the captured chain. |
+| Truncation and regrowth between pages | Keep the records already returned by the first page. |
+| Native compaction after the last page | Keep the records already returned. |
+| Remove a stream between pages before its first offset was read | Return the remaining observed offsets as an incomplete `stream_offset_gap`. |
+| Append behind the cursor between pages with no visible offset gap | Finish the current scan. The next window reports the append once as late work. |
+| Append forward after the last page | Finish the current scan. The next window reports the append once as forward work. |
+
+Ten disposable-copy break-it checks failed with the relevant behavior removed
+and passed after restoration. They cover per-page verification, replacing
+captured results with a fresh scan, chain corruption, the capped journal
+check, stopping at an offset gap, recorded timestamp recovery and matching,
+duplicate offsets, missing records, and safe JSONL refusal.
+
+Five interleaved warm-index previews per implementation used pm CLI
+2026.12.23 and the same 6,951-event, 110-stream public tracker copy padded with
+native no-op events. All 15 packets matched byte for byte.
+
+| Implementation | Median |
+| --- | ---: |
+| Main, full verification on every page | 14.049 s |
+| First revision, authoritative snapshot comparison | 4.232 s |
+| Captured-record verification | 4.182 s |
+
+The scoped in-process gate passed 262 tests with 100% lines, statements,
+branches and functions for both runtime files. The mixed-chain test also
+passed in process with those counters retained.
+
+```bash
+PM_TELEMETRY_DISABLED=1 PM_SENTRY_DISABLED=1 TZ=UTC PM_TEST_DEPTH=quick \
+  ./node_modules/.bin/c8 --merge-async --all --extension .ts \
+  --include index.ts --include reporting-window.ts --check-coverage --per-file \
+  --lines 100 --statements 100 --branches 100 --functions 100 \
+  --reporter text --reporter json-summary --reports-dir coverage/window-verify \
+  node --test --test-concurrency=2 test/reporting-window*.test.ts \
+  test/runtime-{coverage,export,isolation,options,receipts,transport}.test.ts \
+  test/{units,complete-list,fetch-all-items,smoke,decision-requests,materialization,progress-deltas,sdk-adoption,unicode-clipping,status-roles,history-readonly,commitment-variance}.test.ts
+```
+
 | Acceptance criterion | Regression evidence | Behavioral revert proof |
 | --- | --- | --- |
 | Restart after rendering produces the same packet | `a restart reproduces the same packet until the boundary is admitted` compares complete packets; `delivery failure retains the old boundary and crash replay preserves the delivered packet` interrupts boundary retention after delivery and compares the recovery packet | Ignoring preview protection makes restart equality fail; restored test passes |

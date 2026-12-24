@@ -11,9 +11,9 @@ import { commitmentCliNumber, readCommitmentVariance } from "./commitment-varian
 import { readProgressDeltas } from "./progress-deltas.js";
 import { readVerifiedStandupHistory } from "./verified-history.js";
 import { ProgressRefusal } from "./progress-refusals.js";
-import { admitStandupWindowBoundary, buildStandupWindowPacket, parseStandupWindowMaxEvents, readStandupWindowBoundary, refuseStandupWindow, scanStandupWindowEvents, standupWindowScanIncompleteReasons, standupWindowCoverageRegressions, standupWindowDeletedStreams, standupWindowHasCursorCoverage, standupWindowUnknownStreams, withStandupWindowBoundaryLock, } from "./reporting-window.js";
+import { admitStandupWindowBoundary, buildStandupWindowPacket, parseStandupWindowMaxEvents, readStandupWindowBoundary, readVerifiedStandupWindowEvents, refuseStandupWindow, standupWindowScanIncompleteReasons, standupWindowCoverageRegressions, standupWindowDeletedStreams, standupWindowHasCursorCoverage, standupWindowUnknownStreams, withStandupWindowBoundaryLock, } from "./reporting-window.js";
 export * from "./reporting-window.js";
-import { certifyCompleteListResult, inspectCompleteListResult, createPmCliExpectedError, EXIT_CODE, listMutationEvents, PmClient, readSettings, resolveRuntimeStatusRegistry, writeFileAtomic, } from "@unbrained/pm-cli/sdk";
+import { certifyCompleteListResult, inspectCompleteListResult, createPmCliExpectedError, EXIT_CODE, PmClient, readSettings, resolveRuntimeStatusRegistry, writeFileAtomic, } from "@unbrained/pm-cli/sdk";
 import { classifyStandupItem, DEFAULT_STATUS_REGISTRY } from "./status-roles.js";
 export { classifyStandupItem, hasBlockedByDep } from "./status-roles.js";
 /**
@@ -2192,17 +2192,7 @@ export default defineExtension({
                 refuseStandupWindow("window_output_conflict", "packet output would overwrite the retained boundary.");
             }
             const snapshot = readStandupWindowBoundary(cursorFilePath);
-            // Only the SDK read is wrapped: a history read or verification failure is one safe refusal,
-            // while the scan's own window_* refusals keep their codes.
-            const readVerifiedPage = async (since) => {
-                try {
-                    return await listMutationEvents({ pmRoot: ctx.pm_root, since, limit: 1000, verify: true });
-                }
-                catch {
-                    throw new ProgressRefusal("history_unavailable");
-                }
-            };
-            const scan = await scanStandupWindowEvents(readVerifiedPage, snapshot.boundary, maxEvents);
+            const scan = await readVerifiedStandupWindowEvents(ctx.pm_root, snapshot.boundary, maxEvents);
             // Read the corpus after the scan: a mutation in between lands in a later window instead of being admitted stale.
             const items = await readSdkStandupItems(ctx);
             const registry = await readStandupStatusRegistry(ctx.pm_root);

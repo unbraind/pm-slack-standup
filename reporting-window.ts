@@ -22,13 +22,16 @@
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 
 import {
-  acquireLockLease, createPmCliExpectedError, EXIT_CODE, isPmCliExpectedError,
+  acquireLockLease, createPmCliExpectedError, EXIT_CODE, getHistoryPath, isPmCliExpectedError,
+  listMutationEvents, readHistorySnapshot, verifyHistoryEntries,
   writeFileAtomic,
 } from "@unbrained/pm-cli/sdk";
-import type { LockLease, MutationEvent, MutationEventPage } from "@unbrained/pm-cli/sdk";
+import type { HistoryEntry, LockLease, MutationEvent, MutationEventPage } from "@unbrained/pm-cli/sdk";
 import type { SectionKey } from "./index.ts";
+import { ProgressRefusal } from "./progress-refusals.ts";
 
 // ---------------------------------------------------------------------------
 // Refusal contract
@@ -569,6 +572,78 @@ export async function scanStandupWindowEvents(
     windowEvents, lateEvents, workspaceEvents, totalEvents,
     maxOffsets, gapStreams, lastEvent, nextCursor, capped, source, pages,
   };
+}
+
+/**
+ * Verify a captured prefix. The SDK's unverified full projection canonicalizes
+ * timestamps, so a valid original timestamp spelling can invalidate its seal.
+ * In that case recover the SDK records and require the same projected prefix.
+ */
+async function verifyWindowPrefix(
+  pmRoot: string,
+  id: string,
+  prefix: HistoryEntry[],
+  verify: typeof verifyHistoryEntries,
+): Promise<void> {
+  const result = verify(prefix);
+  if (result.ok) return;
+  if (result.errors.some((error) => error.startsWith("verify_failed:record_hash_mismatch:"))) {
+    const { entries } = await readHistorySnapshot(getHistoryPath(pmRoot, id), id);
+    const original = entries.slice(0, prefix.length);
+    if (isDeepStrictEqual(original.map((entry) => ({ ...entry, ts: new Date(entry.ts.trim()).toISOString() })), prefix)
+      && verify(original).ok) return;
+  }
+  throw new ProgressRefusal("history_unavailable");
+}
+
+/**
+ * Verify the records returned by the SDK pager before a scan can be used.
+ * A missing offset leaves only the preceding prefix available for replay.
+ * Unread pages and records behind a gap are checked through the SDK once.
+ * @param pmRoot - Explicit SDK tracker root.
+ * @param boundary - Previously admitted boundary, if any.
+ * @param maxEvents - Window event cap.
+ * @param sdk - SDK operations, replaceable by callers that instrument their reads.
+ * @returns A scan certified against the records it observed.
+ */
+export async function readVerifiedStandupWindowEvents(
+  pmRoot: string,
+  boundary: StandupWindowBoundary | null,
+  maxEvents: number,
+  sdk = { listMutationEvents, verifyHistoryEntries },
+): Promise<StandupWindowEventScan> {
+  const streams = new Map<string, HistoryEntry[]>();
+  let unchecked = false;
+  const scan = await scanStandupWindowEvents(async (since) => {
+    try {
+      const page = await sdk.listMutationEvents({ pmRoot, since, limit: 1000, full: true });
+      unchecked = page.has_more;
+      const events = page.events.map(({ entry, ...event }) => {
+        const entries = streams.get(event.item_id) ?? [];
+        const offset = event.version - 1;
+        if (entry === undefined || entries[offset] !== undefined) throw new ProgressRefusal("history_unavailable");
+        entries[offset] = entry;
+        streams.set(event.item_id, entries);
+        return event;
+      });
+      return { ...page, events };
+    } catch {
+      throw new ProgressRefusal("history_unavailable");
+    }
+  }, boundary, maxEvents);
+  try {
+    for (const [id, entries] of streams) {
+      // Timestamp order can deliver a backdated record before its predecessors.
+      const gap = entries.findIndex((entry) => entry === undefined);
+      if (gap !== -1) unchecked = true;
+      const prefix = gap === -1 ? entries : entries.slice(0, gap);
+      if (prefix.length > 0) await verifyWindowPrefix(pmRoot, id, prefix, sdk.verifyHistoryEntries);
+    }
+    if (unchecked) await sdk.listMutationEvents({ pmRoot, limit: 1, verify: true });
+  } catch {
+    throw new ProgressRefusal("history_unavailable");
+  }
+  return { ...scan, source: "authoritative_history" };
 }
 
 /**

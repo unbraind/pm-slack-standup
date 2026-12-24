@@ -1,0 +1,17 @@
+id: pm-slack-standup-sdk-recorded-timestamp
+title: Preserve recorded timestamps in the SDK full event projection
+description: "On pm CLI 2026.12.15, a sealed history entry with a valid +01:00 timestamp verifies in authoritative history. listMutationEvents with full enabled and verification disabled canonicalizes entry.ts, producing a record_hash_mismatch when the projected entry is verified. Standup currently checks the original stream prefix on a seal mismatch."
+type: Issue
+status: open
+priority: 3
+tags[2]: reporting-window,sdk-adoption
+created_at: "2026-12-24T02:30:19.938Z"
+updated_at: "2026-12-24T02:46:33.888Z"
+author: codex-sol
+acceptance_criteria: Track an SDK API that keeps recorded sealed values in the full entry while retaining canonical event positions. Remove the compatibility read when the supported host floor provides that API.
+comments[2]{created_at,author,text}:
+  "2026-12-24T02:32:17.149Z",codex-sol,Discovered while verifying captured standup windows in pm-slack-standup-x0py. That change includes a compatibility read for affected streams.
+  "2026-12-24T02:46:33.887Z",claude-orchestrator,"Reported upstream with the SDK behavior and a suggested option: https://github.com/unbraind/pm-cli/issues/1894 (comment of 2026-12-24)."
+docs[1]{path,scope}:
+  docs/reporting-window-validation.md,project
+body: ""
