@@ -204,15 +204,29 @@ test("a same-length replacement that mixes two valid chains across pages refuses
   } finally { await removeRuntimeFixture(fixture); }
 });
 
+/** Break one hash of a stored record; a negative index counts from the end. */
+async function corruptEntry(fixture: RuntimeFixture, id: string, index: number, field: "record_hash" | "after_hash"): Promise<void> {
+  const path = getHistoryPath(fixture.pmRoot, id);
+  const { entries } = await readHistorySnapshot(path, id);
+  entries.at(index)![field] = "0".repeat(64);
+  writeFileSync(path, entries.map((entry) => JSON.stringify(entry) + "\n").join(""));
+}
+
+/** Append a backdated and a forward record after the first page, so the scan sees an offset gap. */
+async function gapAfterPage(fixture: RuntimeFixture, id: string, afterwards?: () => Promise<void>) {
+  await appendUpdates(fixture, id, 1100, early);
+  return raceAfterPage(fixture, async () => {
+    await appendUpdates(fixture, id, 1, backdated);
+    await appendUpdates(fixture, id, 1, forward);
+    await afterwards?.();
+  });
+}
+
 test("verified pages still report an already visible offset gap as incomplete", async () => {
   const fixture = await runtimeFixture();
   const id = fixture.items[0].id;
   try {
-    await appendUpdates(fixture, id, 1100, early);
-    const sdk = raceAfterPage(fixture, async () => {
-      await appendUpdates(fixture, id, 1, backdated);
-      await appendUpdates(fixture, id, 1, forward);
-    });
+    const sdk = await gapAfterPage(fixture, id);
     const sizes: number[] = [];
     const scan = await readVerifiedStandupWindowEvents(fixture.pmRoot, null, 10000, {
       ...sdk,
@@ -230,15 +244,7 @@ test("a corrupt record behind an offset gap refuses instead of being counted", a
   const fixture = await runtimeFixture();
   const id = fixture.items[0].id;
   try {
-    await appendUpdates(fixture, id, 1100, early);
-    const sdk = raceAfterPage(fixture, async () => {
-      await appendUpdates(fixture, id, 1, backdated);
-      await appendUpdates(fixture, id, 1, forward);
-      const path = getHistoryPath(fixture.pmRoot, id);
-      const { entries } = await readHistorySnapshot(path, id);
-      entries.at(-1)!.record_hash = "0".repeat(64);
-      writeFileSync(path, entries.map((entry) => JSON.stringify(entry) + "\n").join(""));
-    });
+    const sdk = await gapAfterPage(fixture, id, () => corruptEntry(fixture, id, -1, "record_hash"));
     await assert.rejects(readVerifiedStandupWindowEvents(fixture.pmRoot, null, 10000, sdk), refused);
   } finally { await removeRuntimeFixture(fixture); }
 });
@@ -252,10 +258,7 @@ test("a corrupt retained deleted stream outside the window refuses before writin
     await fixture.client.delete(id);
     await runtimeCommand(fixture, "standup window", options);
     const previous = [readFileSync(options.cursorFile), readFileSync(options.output)];
-    const path = getHistoryPath(fixture.pmRoot, id);
-    const { entries } = await readHistorySnapshot(path, id);
-    entries[0].record_hash = "0".repeat(64);
-    writeFileSync(path, entries.map((entry) => JSON.stringify(entry) + "\n").join(""));
+    await corruptEntry(fixture, id, 0, "record_hash");
     await assert.rejects(runtimeCommand(fixture, "standup window", options), refused);
     assert.deepEqual([readFileSync(options.cursorFile), readFileSync(options.output)], previous);
   } finally { await removeRuntimeFixture(fixture); }
@@ -265,12 +268,7 @@ test("a capped run still refuses a chain corrupted on an unread page", async () 
   const fixture = await runtimeFixture();
   try {
     const unread = await seedCappedWindow(fixture);
-    const path = getHistoryPath(fixture.pmRoot, unread);
-    const { entries } = await readHistorySnapshot(path, unread);
-    const sdk = raceAfterPage(fixture, () => {
-      entries[0].after_hash = "0".repeat(64);
-      writeFileSync(path, entries.map((entry) => JSON.stringify(entry) + "\n").join(""));
-    });
+    const sdk = raceAfterPage(fixture, () => corruptEntry(fixture, unread, 0, "after_hash"));
     await assert.rejects(readVerifiedStandupWindowEvents(fixture.pmRoot, null, 1, sdk), refused);
   } finally { await removeRuntimeFixture(fixture); }
 });
