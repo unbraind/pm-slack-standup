@@ -1818,7 +1818,11 @@ export function renderStandup(data: StandupData, opts: StandupOptions): string {
 // Slack transport
 // ---------------------------------------------------------------------------
 
-/** Post the actual JSON payload to the webhook's host, port, and request path. */
+/**
+ * Post the actual JSON payload to the webhook's host, port, and request path.
+ * Slack's status decides the result: a connection dropped or timed out after a
+ * 2xx status still posted the message; after an error status it rejects.
+ */
 function postToSlack(webhookUrl: string, payload: Record<string, unknown>): Promise<void> {
   return new Promise((resolvePromise, reject) => {
     const body = JSON.stringify(payload);
@@ -1835,20 +1839,26 @@ function postToSlack(webhookUrl: string, payload: Record<string, unknown>): Prom
       },
     };
 
+    /** Settles by Slack's status; set as soon as that status has arrived. */
+    let finish: (() => void) | undefined;
     const req = https.request(options, (res) => {
-      let respBody = "";
-      res.on("data", (chunk: Buffer) => (respBody += chunk.toString()));
-      res.on("end", () => {
+      const chunks: Buffer[] = [];
+      finish = () => {
         if (res.statusCode && res.statusCode >= 200 && res.statusCode < 300) {
           resolvePromise();
         } else {
           // Node assigns the parsed numeric status before this client callback.
-          reject(new Error(`Slack webhook returned HTTP ${res.statusCode}: ${respBody}`));
+          // Decode once: a character can be split between two network packets.
+          reject(new Error(`Slack webhook returned HTTP ${res.statusCode}: ${Buffer.concat(chunks).toString("utf8")}`));
         }
-      });
+      };
+      res.on("data", (chunk: Buffer) => chunks.push(chunk));
+      res.on("error", finish);
+      res.on("end", finish);
     });
 
-    req.on("error", (err: Error) => reject(new Error(`Slack webhook request failed: ${err.message}`)));
+    // Node can report a failure here before the response reports it.
+    req.on("error", (err: Error) => finish ? finish() : reject(new Error(`Slack webhook request failed: ${err.message}`)));
     req.setTimeout(10_000, () => req.destroy(new Error("Slack webhook request timed out after 10s")));
     req.write(body);
     req.end();
