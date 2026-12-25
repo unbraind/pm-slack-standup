@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- A dropped Slack response ends the standup command without a result ([pm-slack-standup-xd3q](https://github.com/unbraind/pm-slack-standup/blob/main/.agents/pm/issues/pm-slack-standup-xd3q.toon))
+
 ## 2026.12.25 - 2026-12-25
 
 ### Dependencies

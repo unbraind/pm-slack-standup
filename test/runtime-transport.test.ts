@@ -86,6 +86,22 @@ test("real HTTPS failures, timeout, and multi-target fallback preserve delivery 
   } finally { await webhook.stop(); await removeRuntimeFixture(fixture); }
 });
 
+test("a response dropped after its status still reports what Slack answered", { timeout: 60_000 }, async () => {
+  const fixture = await runtimeFixture();
+  const webhook = await runtimeWebhook(fixture.directory);
+  try {
+    const result = await runtimeCommand(fixture, "standup", {
+      channels: ["cut-ok", "cut-refusal", "split"].map(path => `${webhook.url}/${path}`).join(","), fallbackToStdout: true,
+    });
+    assert.deepEqual(result.results, [
+      { channel: undefined, ok: true },
+      { channel: undefined, ok: false, error: "Slack webhook returned HTTP 503: cut" },
+      { channel: undefined, ok: false, error: "Slack webhook returned HTTP 400: ungültig" },
+    ]);
+    assert.equal(webhook.requests.length, 3);
+  } finally { await webhook.stop(); await removeRuntimeFixture(fixture); }
+});
+
 test("scheduled posting waits in bounded timer chunks and reads PM state at fire time", async (context) => {
   const fixture = await runtimeFixture();
   const webhook = await runtimeWebhook(fixture.directory);

@@ -102,6 +102,18 @@ export async function runtimeWebhook(directory: string): Promise<RuntimeWebhook>
       requests.push({ method: req.method, path: req.url, body: JSON.parse(raw) as Record<string, unknown>, length: req.headers["content-length"] });
       if (req.url === "/hang") return;
       if (req.url === "/reset") { req.socket.destroy(); return; }
+      if (req.url === "/cut-ok" || req.url === "/cut-refusal") {
+        // Send the status and part of the body, then drop the connection.
+        res.writeHead(req.url === "/cut-ok" ? 200 : 503, { "Content-Length": 99 });
+        res.write("cut", () => setTimeout(() => res.destroy(), 20));
+        return;
+      }
+      if (req.url === "/split") {
+        const body = Buffer.from("ungültig");
+        const cut = body.indexOf(0xc3) + 1;
+        res.writeHead(400).write(body.subarray(0, cut), () => setTimeout(() => res.end(body.subarray(cut)), 50));
+        return;
+      }
       res.writeHead(req.url === "/refuse" ? 503 : 200);
       res.write(req.url === "/refuse" ? "synthetic refusal" : "ok");
       res.end();

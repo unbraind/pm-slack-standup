@@ -1466,7 +1466,11 @@ export function renderStandup(data, opts) {
 // ---------------------------------------------------------------------------
 // Slack transport
 // ---------------------------------------------------------------------------
-/** Post the actual JSON payload to the webhook's host, port, and request path. */
+/**
+ * Post the actual JSON payload to the webhook's host, port, and request path.
+ * Slack's status decides the result: a connection dropped after a 2xx status
+ * still posted the message, and one dropped after an error status rejects.
+ */
 function postToSlack(webhookUrl, payload) {
     return new Promise((resolvePromise, reject) => {
         const body = JSON.stringify(payload);
@@ -1482,17 +1486,20 @@ function postToSlack(webhookUrl, payload) {
             },
         };
         const req = https.request(options, (res) => {
-            let respBody = "";
-            res.on("data", (chunk) => (respBody += chunk.toString()));
-            res.on("end", () => {
+            const chunks = [];
+            const finish = () => {
                 if (res.statusCode && res.statusCode >= 200 && res.statusCode < 300) {
                     resolvePromise();
                 }
                 else {
                     // Node assigns the parsed numeric status before this client callback.
-                    reject(new Error(`Slack webhook returned HTTP ${res.statusCode}: ${respBody}`));
+                    // Decode once: a character can be split between two network packets.
+                    reject(new Error(`Slack webhook returned HTTP ${res.statusCode}: ${Buffer.concat(chunks).toString("utf8")}`));
                 }
-            });
+            };
+            res.on("data", (chunk) => chunks.push(chunk));
+            res.on("error", finish);
+            res.on("end", finish);
         });
         req.on("error", (err) => reject(new Error(`Slack webhook request failed: ${err.message}`)));
         req.setTimeout(10_000, () => req.destroy(new Error("Slack webhook request timed out after 10s")));
