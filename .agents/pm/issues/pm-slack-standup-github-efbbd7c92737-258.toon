@@ -6,18 +6,18 @@ status: closed
 priority: 2
 tags[2]: "gh:unbraind/pm-slack-standup#258","github_author:github-actions[bot]"
 created_at: "2026-12-05T10:47:48Z"
-updated_at: "2026-12-11T18:15:50.244Z"
+updated_at: "2026-12-25T09:07:46.141Z"
 closed_at: "2026-12-10T16:56:02Z"
 completed_at: "2026-12-10T16:56:02Z"
 author: pm-github
-release: v2026.12.10
+release: v2026.12.15
 close_reason: "Closed on GitHub as completed on 2026-12-10T16:56:02Z"
 github_close_reason: "Closed on GitHub as completed on 2026-12-10T16:56:02Z"
 github_closed_at: "2026-12-10T16:56:02Z"
 github_created_at: "2026-12-05T10:47:48Z"
 github_link_only: false
 github_number: 258
-github_release: v2026.12.10
+github_release: v2026.12.15
 github_state: closed
 github_state_reason: completed
 github_updated_at: "2026-12-10T16:56:02Z"
