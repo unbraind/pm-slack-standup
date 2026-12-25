@@ -102,10 +102,10 @@ export async function runtimeWebhook(directory: string): Promise<RuntimeWebhook>
       requests.push({ method: req.method, path: req.url, body: JSON.parse(raw) as Record<string, unknown>, length: req.headers["content-length"] });
       if (req.url === "/hang") return;
       if (req.url === "/reset") { req.socket.destroy(); return; }
-      if (req.url === "/cut-ok" || req.url === "/cut-refusal") {
-        // Send the status and part of the body, then drop the connection.
-        res.writeHead(req.url === "/cut-ok" ? 200 : 503, { "Content-Length": 99 });
-        res.write("cut", () => setTimeout(() => res.destroy(), 20));
+      if (req.url?.startsWith("/cut-") || req.url?.startsWith("/stall-")) {
+        // Send the status and part of the body, then drop the connection or stay silent.
+        res.writeHead(req.url.endsWith("-ok") ? 200 : 503, { "Content-Length": 99 });
+        res.write("part", () => { if (req.url!.startsWith("/cut-")) setTimeout(() => res.destroy(), 20); });
         return;
       }
       if (req.url === "/split") {

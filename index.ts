@@ -1820,8 +1820,8 @@ export function renderStandup(data: StandupData, opts: StandupOptions): string {
 
 /**
  * Post the actual JSON payload to the webhook's host, port, and request path.
- * Slack's status decides the result: a connection dropped after a 2xx status
- * still posted the message, and one dropped after an error status rejects.
+ * Slack's status decides the result: a connection dropped or timed out after a
+ * 2xx status still posted the message; after an error status it rejects.
  */
 function postToSlack(webhookUrl: string, payload: Record<string, unknown>): Promise<void> {
   return new Promise((resolvePromise, reject) => {
@@ -1839,9 +1839,11 @@ function postToSlack(webhookUrl: string, payload: Record<string, unknown>): Prom
       },
     };
 
+    /** Settles by Slack's status; set as soon as that status has arrived. */
+    let finish: (() => void) | undefined;
     const req = https.request(options, (res) => {
       const chunks: Buffer[] = [];
-      const finish = () => {
+      finish = () => {
         if (res.statusCode && res.statusCode >= 200 && res.statusCode < 300) {
           resolvePromise();
         } else {
@@ -1855,7 +1857,8 @@ function postToSlack(webhookUrl: string, payload: Record<string, unknown>): Prom
       res.on("end", finish);
     });
 
-    req.on("error", (err: Error) => reject(new Error(`Slack webhook request failed: ${err.message}`)));
+    // Node can report a failure here before the response reports it.
+    req.on("error", (err: Error) => finish ? finish() : reject(new Error(`Slack webhook request failed: ${err.message}`)));
     req.setTimeout(10_000, () => req.destroy(new Error("Slack webhook request timed out after 10s")));
     req.write(body);
     req.end();
