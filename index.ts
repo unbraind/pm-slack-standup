@@ -2326,7 +2326,7 @@ function sharedPresentationFlags(): FlagDefinition[] {
 
 export default defineExtension({
   name: "pm-slack-standup",
-  version: "2026.12.25",
+  version: "2026.12.26",
 
   activate(api) {
     // Each host activation owns its capability decision, including old hosts
