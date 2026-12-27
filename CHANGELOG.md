@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Security
+
+- A title with Slack markup can notify a whole channel ([pm-slack-standup-slack-text](https://github.com/unbraind/pm-slack-standup/blob/main/.agents/pm/issues/pm-slack-standup-slack-text.toon))
+
 ## 2026.12.26 - 2026-12-26
 
 ### Fixed

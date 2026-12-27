@@ -40,6 +40,8 @@ export interface PmItem {
     created_at?: string;
     updated_at?: string;
     blocked_by?: string;
+    /** What the item waits for, in the words of the person who blocked it. */
+    blocked_reason?: string;
     dependencies?: PmDependency[];
 }
 export type Format = "slack" | "blockkit" | "markdown" | "plain";
@@ -429,8 +431,8 @@ export declare function resolveSections(data: StandupData, opts: StandupOptions)
  * Render a single item as one compact text line for the standup.
  *
  * Composes an optional type label, the title, an optional priority suffix, and
- * — for blocked items — a parenthesized context naming the blocker and flagging
- * staleness once the block age crosses three days. A mapped assignee mention is
+ * — for blocked items — a parenthesized context naming the blocker and the reason,
+ * and flagging staleness once the block age crosses three days. A mapped assignee mention is
  * appended when present. This is the per-item unit the text/markdown renderers
  * concatenate.
  *
@@ -449,7 +451,7 @@ export declare function itemText(item: PmItem, mentionMap: Record<string, string
 export declare function groupItems(items: PmItem[], groupBy: GroupBy): Array<[string, PmItem[]]>;
 /**
  * Render the standup as a single text blob for the chosen non-Block-Kit
- * format. `slack` is byte-identical to the historical output (mrkdwn);
+ * format. `slack` is mrkdwn with the texts of the tracker escaped;
  * `plain` drops emphasis punctuation; `markdown` uses `#`/`**`/`-`.
  */
 export declare function buildTextMessage(data: StandupData, opts: StandupOptions): string;
@@ -518,7 +520,7 @@ export interface SlackPostPayload extends Record<string, unknown> {
  * ellipsis to stay valid), a `divider`, then a `context` footer summarizing
  * counts / window / grouping.
  */
-export declare function buildBlockKit(data: StandupData, opts: StandupOptions): {
+export declare function buildBlockKit(data: StandupData, chosen: StandupOptions): {
     blocks: SlackBlock[];
     fallback: string;
 };
