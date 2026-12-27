@@ -1,0 +1,26 @@
+id: pm-slack-standup-slack-text
+title: A title with Slack markup can notify a whole channel
+description: "The standup sent titles, group names and blockers to Slack without escaping. A title with <!channel> notified everybody in the channel, and List<T> lost its <T>. Also, the README promised the reason of blocked work, but it was not shown."
+type: Issue
+status: closed
+priority: 1
+tags[2]: security,slack
+created_at: "2026-12-27T18:36:43.022Z"
+updated_at: "2026-12-27T18:36:50.998Z"
+closed_at: "2026-12-27T18:36:49.761Z"
+completed_at: "2026-12-27T18:36:49.761Z"
+author: claude-orchestrator
+acceptance_criteria: "Text of the tracker is escaped in the message, the blocks and the fallback; mentions from the map still work; plain and markdown show the text as it is; blocked work shows its reason"
+repro_steps: Create an item titled 'Warn <!channel>' and run pm standup --dry-run
+resolution: "Titles, types, group names, blockers and reasons are escaped for the two Slack formats; the reason of blocked work is part of its line"
+expected_result: Only handles of the mention map are mentions
+actual_result: Tests look for markup in every block and in the fallback; the installed package shows it
+files[2]{path,scope}:
+  index.ts,project
+  test/slack-text.test.ts,project
+tests[1]{command,scope,provenance{author,created_at,source_kind,source_ref}}:
+  node --test test/slack-text.test.ts,project,claude-orchestrator,"2026-12-27T18:36:48.538Z",local_mutation,feat/blocked-reason
+docs[1]{path,scope}:
+  README.md,project
+close_reason: Tracker text is escaped for Slack
+body: ""

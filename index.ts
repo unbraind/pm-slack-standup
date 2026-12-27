@@ -113,6 +113,8 @@ export interface PmItem {
   // (item ID or free-text reason) or as one/more entries in `dependencies`
   // with `kind: "blocked_by"`. We surface either under the Blocked section.
   blocked_by?: string;
+  /** What the item waits for, in the words of the person who blocked it. */
+  blocked_reason?: string;
   dependencies?: PmDependency[];
 }
 
@@ -247,7 +249,7 @@ export function readCompleteStandupItems(parsed: unknown): PmItem[] {
       throw new CommandError(`Refusing unverifiable pm list --all output: item ${certifiedItem.id} needs string title and status.`);
     }
     const row: PmItem = { id: certifiedItem.id, title: item.title, status: item.status };
-    for (const field of ["type", "milestone", "release", "sprint", "assignee", "author", "body", "created_at", "updated_at", "blocked_by"] as const) {
+    for (const field of ["type", "milestone", "release", "sprint", "assignee", "author", "body", "created_at", "updated_at", "blocked_by", "blocked_reason"] as const) {
       if (item[field] !== undefined && typeof item[field] !== "string") {
         throw new CommandError(`Refusing unverifiable pm list --all output: item ${certifiedItem.id} field ${field} must be a string when present.`);
       }
@@ -1362,6 +1364,28 @@ export function resolveSections(data: StandupData, opts: StandupOptions): Sectio
 // Rendering helpers
 // ---------------------------------------------------------------------------
 
+/**
+ * Keep text of the tracker from being read as Slack markup. Slack takes `<…>` as a link or a mention, so a title with
+ * `<!channel>` would notify everybody and `List<T>` would lose its `<T>`. Other formats show the text as it is.
+ */
+function trackerText(text: string, format: Format): string {
+  if (format === "plain" || format === "markdown") return text;
+  return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+/** Give the texts of an item that a line shows in the form that the format needs; names stay, for the mention map. */
+function itemForFormat(item: PmItem, format: Format): PmItem {
+  const shown: PmItem = { ...item, title: trackerText(item.title, format) };
+  for (const field of ["type", "blocked_by", "blocked_reason"] as const) {
+    const value = item[field];
+    if (typeof value === "string") shown[field] = trackerText(value, format);
+  }
+  if (Array.isArray(item.dependencies)) {
+    shown.dependencies = item.dependencies.map((entry) => typeof entry?.id === "string" ? { ...entry, id: trackerText(entry.id, format) } : entry);
+  }
+  return shown;
+}
+
 function typeLabel(item: PmItem): string {
   if (!item.type) return "";
   const label = item.type.charAt(0).toUpperCase() + item.type.slice(1);
@@ -1378,8 +1402,8 @@ function mentionFor(item: PmItem, mentionMap: Record<string, string>): string {
  * Render a single item as one compact text line for the standup.
  *
  * Composes an optional type label, the title, an optional priority suffix, and
- * — for blocked items — a parenthesized context naming the blocker and flagging
- * staleness once the block age crosses three days. A mapped assignee mention is
+ * — for blocked items — a parenthesized context naming the blocker and the reason,
+ * and flagging staleness once the block age crosses three days. A mapped assignee mention is
  * appended when present. This is the per-item unit the text/markdown renderers
  * concatenate.
  *
@@ -1402,6 +1426,8 @@ export function itemText(item: PmItem, mentionMap: Record<string, string>, withP
       .filter((id): id is string => Boolean(id));
     if (blockers.length > 0) context.push(`blocked by ${blockers.join(", ")}`);
   }
+  const reason = item.blocked_reason?.replace(/\s+/g, " ").trim();
+  if (reason && classifyStandupItem(item, registry).blocked) context.push(reason);
   const ageDays = blockedAgeDays(item, Date.now(), registry);
   if (ageDays !== undefined && ageDays >= 3) context.push(`stale ${ageDays}d`);
   const blockedContext = context.length > 0 ? ` (${context.join("; ")})` : "";
@@ -1413,7 +1439,7 @@ export function itemText(item: PmItem, mentionMap: Record<string, string>, withP
  * prefix on blocked rows) when enabled. Otherwise identical to `itemText`.
  */
 function itemLine(item: PmItem, opts: StandupOptions, withPriority: boolean): string {
-  const base = itemText(item, opts.mentionMap, withPriority, opts.statusRegistry);
+  const base = itemText(itemForFormat(item, opts.format), opts.mentionMap, withPriority, opts.statusRegistry);
   if (opts.includeBlockers && classifyStandupItem(item, opts.statusRegistry).blocked) return `🚨 ${base}`;
   return base;
 }
@@ -1429,7 +1455,7 @@ function compactSectionLine(def: SectionDef, opts: StandupOptions): string {
   // marker is not lost in compact mode (README says blockers are highlighted
   // in every format). Done items are never blockers (see classifyStandupItem).
   const titles = def.items
-    .map((i) => (opts.includeBlockers && classifyStandupItem(i, opts.statusRegistry).blocked ? `🚨 ${i.title}` : i.title))
+    .map((i) => (opts.includeBlockers && classifyStandupItem(i, opts.statusRegistry).blocked ? "🚨 " : "") + trackerText(i.title, opts.format))
     .join("; ");
   return `${def.emoji} ${def.title} (${def.items.length}): ${titles}`;
 }
@@ -1527,7 +1553,7 @@ function renderSection(lines: string[], def: SectionDef, opts: StandupOptions): 
   }
   if (isGrouped(opts)) {
     for (const [key, group] of groupItems(def.items, opts.groupBy)) {
-      const name = groupLabel(key, opts.groupBy);
+      const name = trackerText(groupLabel(key, opts.groupBy), opts.format);
       if (opts.format === "markdown") lines.push(`- ${bold(name, opts.format)}`);
       else lines.push(`  ${bold(name, opts.format)}`);
       for (const item of group) {
@@ -1543,7 +1569,7 @@ function renderSection(lines: string[], def: SectionDef, opts: StandupOptions): 
 
 /**
  * Render the standup as a single text blob for the chosen non-Block-Kit
- * format. `slack` is byte-identical to the historical output (mrkdwn);
+ * format. `slack` is mrkdwn with the texts of the tracker escaped;
  * `plain` drops emphasis punctuation; `markdown` uses `#`/`**`/`-`.
  */
 export function buildTextMessage(data: StandupData, opts: StandupOptions): string {
@@ -1666,7 +1692,7 @@ function mrkdwnList(items: PmItem[], opts: StandupOptions, withPriority = false)
   if (isGrouped(opts)) {
     const parts: string[] = [];
     for (const [key, group] of groupItems(items, opts.groupBy)) {
-      const name = groupLabel(key, opts.groupBy);
+      const name = trackerText(groupLabel(key, opts.groupBy), opts.format);
       parts.push(`*${name}*`);
       for (const item of group) parts.push(`• ${itemLine(item, opts, withPriority)}`);
     }
@@ -1698,7 +1724,8 @@ export function buildBlockKit(data: StandupData, opts: StandupOptions): { blocks
       if (end + point.length > max - 1) break;
       end += point.length;
     }
-    return text.slice(0, end) + "…";
+    // A cut can go through an escaped character such as &lt;, which must not show up in halves.
+    return text.slice(0, end).replace(/&[a-z]*$/, "") + "…";
   };
 
   blocks.push({

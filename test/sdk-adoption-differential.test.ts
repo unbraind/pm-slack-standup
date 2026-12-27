@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { createRequire } from "node:module";
 import { runtimeStdout } from "./runtime-fixture.ts";
+import { PmClient } from "@unbrained/pm-cli/sdk";
 import { createExtensionTestHarness } from "@unbrained/pm-cli/sdk/testing";
 import type { ExtensionModule } from "@unbrained/pm-cli/sdk/authoring";
 import extension, { readSdkStandupItems } from "../index.ts";
@@ -31,6 +32,14 @@ function trackerDigest(directory: string): string {
   return hash.digest("hex");
 }
 
+/** Take `&`, `<` and `>` out of the copied titles: since the baseline, they are escaped for Slack (see slack-text.test.ts). */
+async function withoutMarkup(pmRoot: string): Promise<void> {
+  const client = new PmClient({ cwd: dirname(pmRoot), pmRoot, noExtensions: true, author: "fixture" });
+  for (const { id, title } of (await client.listAllComplete({})).items) {
+    if (/[&<>]/.test(title)) await client.update(id, { title: title.replace(/[&<>]/g, "+") });
+  }
+}
+
 test("origin/main build and SDK adoption produce identical reports on immutable public tracker copies", async (context) => {
   const stdout = runtimeStdout(context);
   const directory = mkdtempSync(join(tmpdir(), "standup-sdk-differential-"));
@@ -48,6 +57,7 @@ test("origin/main build and SDK adoption produce identical reports on immutable 
     for (const [index, source] of sources.entries()) {
       const pmRoot = join(directory, `tracker-${index}`);
       cpSync(source, pmRoot, { recursive: true });
+      await withoutMarkup(pmRoot);
       const digest = trackerDigest(pmRoot);
       const harnesses = await Promise.all(modules.map((module) => createExtensionTestHarness(module, {
         name: "pm-slack-standup", capabilities: ["commands", "schema", "importers", "preflight", "services"],
