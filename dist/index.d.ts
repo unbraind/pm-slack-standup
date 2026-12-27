@@ -520,7 +520,7 @@ export interface SlackPostPayload extends Record<string, unknown> {
  * ellipsis to stay valid), a `divider`, then a `context` footer summarizing
  * counts / window / grouping.
  */
-export declare function buildBlockKit(data: StandupData, opts: StandupOptions): {
+export declare function buildBlockKit(data: StandupData, chosen: StandupOptions): {
     blocks: SlackBlock[];
     fallback: string;
 };

@@ -1712,7 +1712,9 @@ function mrkdwnList(items: PmItem[], opts: StandupOptions, withPriority = false)
  * ellipsis to stay valid), a `divider`, then a `context` footer summarizing
  * counts / window / grouping.
  */
-export function buildBlockKit(data: StandupData, opts: StandupOptions): { blocks: SlackBlock[]; fallback: string } {
+export function buildBlockKit(data: StandupData, chosen: StandupOptions): { blocks: SlackBlock[]; fallback: string } {
+  // Slack reads the blocks as markup, whatever format the preview or the export has.
+  const opts: StandupOptions = { ...chosen, format: "blockkit" };
   const blocks: SlackBlock[] = [];
   const dateStr = todayISO();
 

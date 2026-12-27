@@ -11,18 +11,18 @@ const data = buildStandupData(items, resolveStandupOptions({}, "slack").opts);
 /** Options as the command resolves them. */
 const options = (format: Format, flags: Record<string, unknown> = {}) => ({ ...resolveStandupOptions(flags, format).opts, format, mentionMap: { ada: "<@U1>" } });
 /** The text of every block that Slack reads as markup. */
-const markup = (flags: Record<string, unknown> = {}) => buildBlockKit(data, options("blockkit", flags)).blocks
+const markup = (flags: Record<string, unknown> = {}, format: Format = "blockkit") => buildBlockKit(data, options(format, flags)).blocks
   .flatMap((block) => [block.text, ...(block.elements as unknown[] ?? [])] as { type?: string; text?: string }[])
   .filter((entry) => entry?.type === "mrkdwn").map((entry) => entry.text).join("\n");
 
 test("text of the tracker cannot notify anybody or lose characters in Slack", () => {
-  for (const text of [markup(), buildBlockKit(data, options("blockkit")).fallback, buildTextMessage(data, options("slack"))]) {
+  for (const text of [markup(), markup({}, "plain"), markup({}, "markdown"), buildBlockKit(data, options("blockkit")).fallback, buildTextMessage(data, options("slack"))]) {
     assert.match(text, /• \[Task\] Parse List&lt;T&gt; &amp; warn &lt;!channel&gt; \(<@U1>\)/, "only the mention from the map is a mention");
     assert.match(text, /Sync &lt;b&gt; \(Waits for &lt;@U0&gt; &amp; the key\)/);
     assert.match(text, /Remind \(blocked by &lt;x&gt;\)/);
     assert.deepEqual(text.match(/<[^>]*>/g), ["<@U1>"]);
   }
-  assert.deepEqual(markup({ compact: true }).match(/<[^>]*>/g), null);
+  assert.deepEqual(markup({ compact: true }, "plain").match(/<[^>]*>/g), null);
   assert.match(markup({ "group-by": "sprint" }), /\*R&amp;D &lt;1&gt;\*/);
 });
 

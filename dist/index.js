@@ -1367,7 +1367,9 @@ function mrkdwnList(items, opts, withPriority = false) {
  * ellipsis to stay valid), a `divider`, then a `context` footer summarizing
  * counts / window / grouping.
  */
-export function buildBlockKit(data, opts) {
+export function buildBlockKit(data, chosen) {
+    // Slack reads the blocks as markup, whatever format the preview or the export has.
+    const opts = { ...chosen, format: "blockkit" };
     const blocks = [];
     const dateStr = todayISO();
     /** Clip at a complete code point within the UTF-16 budget, reserving the ellipsis. */
