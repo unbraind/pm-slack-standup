@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- The packed acceptance test runs out of time on the slower local runner ([pm-slack-standup-deep-acceptance-limit](https://github.com/unbraind/pm-slack-standup/blob/main/.agents/pm/issues/pm-slack-standup-deep-acceptance-limit.toon))
+
+### Dependencies
+
+- Bump the pm-toolchain group with 3 updates ([#320](https://github.com/unbraind/pm-slack-standup/pull/320))
+
 ## 2026.12.28 - 2026-12-28
 
 ### Other
