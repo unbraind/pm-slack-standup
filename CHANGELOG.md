@@ -6,6 +6,16 @@
 
 - The packed acceptance test runs out of time on the slower local runner ([pm-slack-standup-deep-acceptance-limit](https://github.com/unbraind/pm-slack-standup/blob/main/.agents/pm/issues/pm-slack-standup-deep-acceptance-limit.toon))
 
+### Other
+
+- Adopt pm-cli 2026.11.24 host-aligned SDK behaviour ([pm-slack-standup-sdk-1122](https://github.com/unbraind/pm-slack-standup/blob/main/.agents/pm/chores/pm-slack-standup-sdk-1122.toon)) (recorded late, declared release v2026.11.25)
+- Adopt the released reusable Daily Release caller ([pm-slack-standup-release-caller-rollout](https://github.com/unbraind/pm-slack-standup/blob/main/.agents/pm/tasks/pm-slack-standup-release-caller-rollout.toon)) (recorded late, declared release v2026.11.15)
+- Use the unbrained commit identity ([pm-slack-standup-identity-unbrained](https://github.com/unbraind/pm-slack-standup/blob/main/.agents/pm/chores/pm-slack-standup-identity-unbrained.toon)) (recorded late, declared release v2026.11.20)
+
+### Closed
+
+- Closed: resolvePmBin's fallback test asserts what is on the host above the fixture, not what the function does ([pm-slack-standup-zzsp](https://github.com/unbraind/pm-slack-standup/blob/main/.agents/pm/issues/pm-slack-standup-zzsp.toon)) (recorded late, declared release v2026.10.04)
+
 ### Dependencies
 
 - Bump the pm-toolchain group with 3 updates ([#320](https://github.com/unbraind/pm-slack-standup/pull/320))
