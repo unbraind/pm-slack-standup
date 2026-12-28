@@ -46,9 +46,9 @@ export interface PmItem {
     dependencies?: PmDependency[];
 }
 /**
- * Output dialects. `slack` is Slack mrkdwn (`*bold*`), `plain` is text without punctuation, `markdown` is
- * CommonMark (`**bold**`, `#` headings) and `blockkit` is the Block Kit `blocks` array; `blocks` is accepted as
- * another name for `blockkit`.
+ * Output dialects. `slack` is Slack mrkdwn (`*bold*`), `plain` is text without emphasis marks, `markdown` is
+ * CommonMark (`**bold**`, `#` headings) and `blockkit` is a JSON object with the Block Kit `blocks`; `blocks` is
+ * accepted as another name for `blockkit`.
  */
 export type Format = "slack" | "blockkit" | "markdown" | "plain";
 /**
