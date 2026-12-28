@@ -24,6 +24,7 @@ export interface PmDependency {
     kind?: string;
     [key: string]: unknown;
 }
+/** An item as `pm list` returns it, reduced to the fields the standup shows. A block is read from `blocked_by` or from a dependency of kind `blocked_by`, whichever is present. */
 export interface PmItem {
     id: string;
     title: string;
@@ -44,6 +45,11 @@ export interface PmItem {
     blocked_reason?: string;
     dependencies?: PmDependency[];
 }
+/**
+ * Output dialects. `slack` is Slack mrkdwn (`*bold*`), `plain` is text without emphasis marks, `markdown` is
+ * CommonMark (`**bold**`, `#` headings) and `blockkit` is a JSON object with the Block Kit `blocks`; `blocks` is
+ * accepted as another name for `blockkit`.
+ */
 export type Format = "slack" | "blockkit" | "markdown" | "plain";
 /**
  * Field a standup's items are sub-grouped within each section by.
@@ -98,6 +104,10 @@ export interface StandupData {
     doneYesterday?: PmItem[];
     doneToday?: PmItem[];
 }
+/**
+ * Everything that shapes one standup: the format, the sections, the grouping, the limits and the mention map. The command
+ * fills it from its flags; tests build it by hand.
+ */
 export interface StandupOptions {
     /** Configured lifecycle roles for the current tracker; omitted for pure presentation inputs. */
     statusRegistry?: RuntimeStatusRegistry;
@@ -494,7 +504,7 @@ export interface SlackContextBlock extends SlackBlock {
     type: "context";
     elements: SlackMrkdwn[];
 }
-/** Slack Block Kit divider. */
+/** A horizontal rule between sections in Block Kit; it carries no text of its own. */
 export interface SlackDividerBlock extends SlackBlock {
     type: "divider";
 }
@@ -536,6 +546,7 @@ export interface PostTarget {
     /** Channel name shown in the message (may differ per target). */
     channel?: string;
 }
+/** The outcome for one target. A failed post is recorded here with the error's message while the remaining targets are still tried. */
 export interface PostResultEntry {
     channel?: string;
     ok: boolean;

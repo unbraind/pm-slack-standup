@@ -1341,6 +1341,7 @@ export function buildTextMessage(data, opts) {
         lines.push("", renderDecisionRequests(data.decisions, opts.format === "plain" ? "plain" : "slack"));
     return lines.join("\n");
 }
+/** Writes items as a bullet list in Slack markup, `_none_` when there are none, each group under a bold heading when grouped. */
 function mrkdwnList(items, opts, withPriority = false) {
     if (items.length === 0)
         return "_none_";

@@ -94,6 +94,7 @@ export interface PmDependency {
   [key: string]: unknown;
 }
 
+/** An item as `pm list` returns it, reduced to the fields the standup shows. A block is read from `blocked_by` or from a dependency of kind `blocked_by`, whichever is present. */
 export interface PmItem {
   id: string;
   title: string;
@@ -118,10 +119,11 @@ export interface PmItem {
   dependencies?: PmDependency[];
 }
 
-// The text/preview renderer: `slack` uses Slack mrkdwn (`*bold*`), `plain` is
-// punctuation-free plain text, `markdown` is GitHub/CommonMark (`**bold**`,
-// `#` headings), and `blockkit` emits the Slack Block Kit `blocks` array JSON.
-// `blocks` is accepted as a user-facing alias for `blockkit` (same payload).
+/**
+ * Output dialects. `slack` is Slack mrkdwn (`*bold*`), `plain` is text without emphasis marks, `markdown` is
+ * CommonMark (`**bold**`, `#` headings) and `blockkit` is a JSON object with the Block Kit `blocks`; `blocks` is
+ * accepted as another name for `blockkit`.
+ */
 export type Format = "slack" | "blockkit" | "markdown" | "plain";
 /**
  * Field a standup's items are sub-grouped within each section by.
@@ -295,6 +297,10 @@ export interface StandupData {
   doneToday?: PmItem[];
 }
 
+/**
+ * Everything that shapes one standup: the format, the sections, the grouping, the limits and the mention map. The command
+ * fills it from its flags; tests build it by hand.
+ */
 export interface StandupOptions {
   /** Configured lifecycle roles for the current tracker; omitted for pure presentation inputs. */
   statusRegistry?: RuntimeStatusRegistry;
@@ -1669,7 +1675,7 @@ export interface SlackContextBlock extends SlackBlock {
   elements: SlackMrkdwn[];
 }
 
-/** Slack Block Kit divider. */
+/** A horizontal rule between sections in Block Kit; it carries no text of its own. */
 export interface SlackDividerBlock extends SlackBlock {
   type: "divider";
 }
@@ -1687,6 +1693,7 @@ export interface SlackPostPayload extends Record<string, unknown> {
   mrkdwn: boolean;
 }
 
+/** Writes items as a bullet list in Slack markup, `_none_` when there are none, each group under a bold heading when grouped. */
 function mrkdwnList(items: PmItem[], opts: StandupOptions, withPriority = false): string {
   if (items.length === 0) return "_none_";
   if (isGrouped(opts)) {
@@ -1901,6 +1908,7 @@ export interface PostTarget {
   channel?: string;
 }
 
+/** The outcome for one target. A failed post is recorded here with the error's message while the remaining targets are still tried. */
 export interface PostResultEntry {
   channel?: string;
   ok: boolean;
