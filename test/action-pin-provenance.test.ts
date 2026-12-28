@@ -181,6 +181,8 @@ test("every closed delivered item keeps its changelog entry under its declared r
     // Release values naming no section (future, next, or pre-tag history) ship no generated section.
     const section = sections.get(item.release);
     if (section === undefined) continue;
-    assert.ok(section.includes(`[${item.id}](`), `${item.id} must stay listed under ${item.release}`);
+    // An item that was closed long after its release is listed where the close was recorded, with its release.
+    const late = [...sections.values()].some((text) => text.split("\n").some((line) => line.includes(`[${item.id}](`) && line.endsWith(`(recorded late, declared release ${item.release})`)));
+    assert.ok(late || section.includes(`[${item.id}](`), `${item.id} must stay listed under ${item.release}`);
   }
 });
