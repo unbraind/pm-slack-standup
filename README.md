@@ -29,13 +29,13 @@ A [pm-cli](https://github.com/unbraind/pm-cli) extension that posts your current
 ## Installation
 
 ```bash
-pm install github.com/unbraind/pm-slack-standup --global
+pm package install github.com/unbraind/pm-slack-standup --global
 ```
 
 Or install per-project:
 
 ```bash
-pm install github.com/unbraind/pm-slack-standup --project
+pm package install github.com/unbraind/pm-slack-standup --project
 ```
 
 ## Setup
