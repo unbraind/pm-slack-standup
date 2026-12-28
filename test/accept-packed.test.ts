@@ -212,7 +212,7 @@ test("a real pack failure leaves no acceptance workspace behind", () => {
   }
 });
 
-for (const direct of [false, true]) test(`packed acceptance completes npm/Bun matrices with npm_execpath ${direct ? "unset" : "inherited"}`, { timeout: testTime(300_000) }, () => {
+for (const direct of [false, true]) test(`packed acceptance completes npm/Bun matrices with npm_execpath ${direct ? "unset" : "inherited"}`, { timeout: testTime(600_000) }, () => {
   const directory = mkdtempSync(join(tmpdir(), "standup-direct-node-"));
   const node = join(directory, process.platform === "win32" ? "node.exe" : "node");
   copyFileSync(process.execPath, node);
@@ -220,7 +220,7 @@ for (const direct of [false, true]) test(`packed acceptance completes npm/Bun ma
   if (direct) delete environment.npm_execpath;
   try {
     const result = spawnSync(direct ? node : process.execPath, [join(root, "scripts", "accept-packed.ts")], {
-      cwd: root, encoding: "utf8", env: environment, timeout: testTime(290_000), maxBuffer: 16 * 1024 * 1024,
+      cwd: root, encoding: "utf8", env: environment, timeout: testTime(590_000), maxBuffer: 16 * 1024 * 1024,
     });
     assert.equal(result.status, 0, result.stderr || result.error?.message || "packed acceptance did not exit successfully");
     const receipt = JSON.parse(result.stdout) as { ok: boolean; receipts: { scenario: string; tracker_items: number; rendered_items: number; fixtures_present: boolean; host_version: string; progress_verified: boolean; variance_verified: boolean; materialization_verified: boolean; window_verified: boolean }[] };

@@ -6,7 +6,7 @@ status: closed
 priority: 2
 tags[1]: ci
 created_at: "2026-12-28T10:51:39.546Z"
-updated_at: "2026-12-28T10:51:47.806Z"
+updated_at: "2026-12-28T11:00:50.049Z"
 closed_at: "2026-12-28T10:51:45.588Z"
 completed_at: "2026-12-28T10:51:45.588Z"
 author: claude-orchestrator
@@ -16,7 +16,10 @@ repro_steps: Run CI Deep while two of its jobs share the slower local runner.
 resolution: "PM_TEST_TIME_SCALE is 6 instead of 3: 29 minutes for one half, in a job of 120"
 expected_result: A slow runner finishes the test
 actual_result: The slowest half took 771 seconds; the limit is now 1740
-files[1]{path,scope,note}:
+comments[1]{created_at,author,text}:
+  "2026-12-28T11:00:50.048Z",claude-orchestrator,"Review of pull request 322: the factor also stretches the limits of the speed tests. The limit of the packed acceptance test itself is doubled instead, 600 seconds before the factor."
+files[2]{path,scope,note}:
   .github/workflows/ci-deep.yml,project,the factor for the limits
+  test/accept-packed.test.ts,project,the limit of one half
 close_reason: CI Deep allows twice the time for packed acceptance
 body: "The limit exists to end a process that hangs, not to measure speed."
