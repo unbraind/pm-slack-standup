@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026.12.30 - 2026-12-30
+
+### Dependencies
+
+- Bump minimatch from 11.0.12 to 11.0.31 ([#327](https://github.com/unbraind/pm-slack-standup/pull/327))
+- Bump the pm-toolchain group with 3 updates ([#326](https://github.com/unbraind/pm-slack-standup/pull/326))
+
 ## 2026.12.29 - 2026-12-29
 
 ### Fixed
