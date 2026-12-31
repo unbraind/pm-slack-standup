@@ -50,13 +50,13 @@ pm package install github.com/unbraind/pm-slack-standup --project
 
 Either pass it directly as a flag:
 
-```bash
+```text
 pm standup --webhook <slack-webhook-url>
 ```
 
 Or set the environment variable (recommended — add to `.env` or shell profile):
 
-```bash
+```text
 export PM_SLACK_WEBHOOK=<slack-webhook-url>
 ```
 
@@ -174,7 +174,7 @@ pm standup --dry-run --yesterday --format plain
 ```
 
 **Post to multiple channels at once:**
-```bash
+```text
 pm standup --channels '#team-eng,#standups'
 pm standup --channels 'https://hooks.slack.com/services/AAA,https://hooks.slack.com/services/BBB'
 ```
@@ -191,22 +191,35 @@ If the Slack post fails, `--fallback-to-stdout` prints the message to stdout and
 pm standup --dry-run --team alice,bob --compact --include-blockers
 ```
 
-**Schedule a daily post (waits until the next fire time, then posts):**
-```bash
+**Schedule a single post:**
+
+With a configured webhook, this waits until the next 09:30 local time and posts once.
+
+```text
 pm standup --schedule 09:30 --channel '#team-eng'
+```
+
+This previews the next time on a weekday schedule that runs every 30 minutes from 09:00 through 17:30.
+
+```bash
 pm standup --schedule '*/30 9-17 * * 1-5' --dry-run
 ```
 
-The first command posts daily at 09:30 local time, and the second previews a cron schedule of every 30 minutes from 09:00 through 17:30 on weekdays.
-
 **Show momentum vs a prior standup (trend deltas):**
+
+On the first day, save the current standup as a JSON snapshot.
+
 ```bash
 pm standup export --format json --include-done --output prev.json
+```
 
+On the next day, compare the current standup with the saved snapshot.
+
+```bash
 pm standup --dry-run --compare prev.json
 ```
 
-Export yesterday's standup as JSON, then compare it with today's report to add deltas such as `Trend vs prior: In Progress ▲+2 · Blocked ▼-1 · Done →0 · Up Next →0` to the footer.
+The footer shows deltas such as `Trend vs prior: In Progress ▲+2 · Blocked ▼-1 · Done →0 · Up Next →0`.
 
 A missing/unreadable/wrong-shape `--compare` file is **not** fatal: it emits a one-line stderr warning and the standup renders normally without deltas. `--compare` only reads the local file — it makes no extra network call.
 
@@ -216,7 +229,7 @@ pm standup --dry-run --section-labels 'in_progress=Rolling,blocked=🔥 On Fire'
 ```
 
 **Full explicit invocation:**
-```bash
+```text
 pm standup \
   --webhook <slack-webhook-url> \
   --channel '#standups' \
@@ -324,7 +337,9 @@ Before any post is attempted, `pm standup` runs a **fail-fast credential gate**:
 - **When it fires**, the command aborts **immediately** — before reading any pm items or rendering anything — with a clear, actionable error and a **non-zero exit (2 / usage)**. Nothing is posted.
 - **When it does not fire** (a webhook is present, *or* you used `--dry-run`), the command proceeds exactly as before.
 
-```bash
+To reproduce exit status 2 with the first example, use a shell with `PM_SLACK_WEBHOOK` unset. A configured webhook lets that example post to Slack.
+
+```text
 pm standup --channel '#team-eng'
 
 pm standup --dry-run
@@ -438,7 +453,11 @@ pm standup window --cursor-file .standup-window.json
 pm standup window --cursor-file .standup-window.json --json --output window.json
 
 pm standup window --cursor-file .standup-window.json --no-advance
+```
 
+To read raw events after the boundary saved in `window.json`, run this command.
+
+```bash
 pm history events --since "$(jq -r .window.boundary_next window.json)"
 ```
 
