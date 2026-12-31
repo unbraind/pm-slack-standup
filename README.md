@@ -50,13 +50,13 @@ pm package install github.com/unbraind/pm-slack-standup --project
 
 Either pass it directly as a flag:
 
-```bash
+```text
 pm standup --webhook <slack-webhook-url>
 ```
 
 Or set the environment variable (recommended — add to `.env` or shell profile):
 
-```bash
+```text
 export PM_SLACK_WEBHOOK=<slack-webhook-url>
 ```
 
@@ -106,9 +106,9 @@ pm slack-standup [flags]   # alias with identical behavior
 - **`plain`** — emphasis-free plain text for email or terminals.
 
 ```bash
-pm standup --dry-run --format blockkit                 # raw Block Kit JSON
-pm standup --dry-run --format markdown --include-done   # CommonMark
-pm standup --dry-run --format plain --days 7            # plain text, last 7 days
+pm standup --dry-run --format blockkit
+pm standup --dry-run --format markdown --include-done
+pm standup --dry-run --format plain --days 7
 ```
 
 ## Export
@@ -118,7 +118,7 @@ pm standup --dry-run --format plain --days 7            # plain text, last 7 day
 ```bash
 pm standup export --format md   --output standup.md --include-done
 pm standup export --format json --output standup.json --group-by assignee
-pm standup export                       # Markdown to stdout
+pm standup export
 ```
 
 | Flag | Default | Description |
@@ -162,9 +162,11 @@ pm standup --dry-run --group-by milestone
 
 **Show more (or all) Up Next items:**
 ```bash
-pm standup --dry-run --up-next 5     # top 5 open items instead of 3
-pm standup --dry-run --all-open      # the entire open backlog, no truncation
+pm standup --dry-run --up-next 5
+pm standup --dry-run --all-open
 ```
+
+`--up-next 5` shows the top five open items. The default is three.
 
 **Split Done by yesterday/today:**
 ```bash
@@ -172,36 +174,53 @@ pm standup --dry-run --yesterday --format plain
 ```
 
 **Post to multiple channels at once:**
-```bash
+```text
 pm standup --channels '#team-eng,#standups'
 pm standup --channels 'https://hooks.slack.com/services/AAA,https://hooks.slack.com/services/BBB'
 ```
 
 **Never lose the standup if Slack is down:**
 ```bash
-pm standup --fallback-to-stdout   # prints the message to stdout (exit 0) if the post fails
+pm standup --fallback-to-stdout
 ```
+
+If the Slack post fails, `--fallback-to-stdout` prints the message to stdout and exits with status 0.
 
 **Filter to your team, compact + highlight blockers:**
 ```bash
 pm standup --dry-run --team alice,bob --compact --include-blockers
 ```
 
-**Schedule a daily post (waits until the next fire time, then posts):**
+**Schedule a single post:**
+
+With a configured webhook, this waits until the next 09:30 local time and posts once.
+
+```text
+pm standup --schedule 09:30 --channel '#team-eng'
+```
+
+This previews the next time on a weekday schedule that runs every 30 minutes from 09:00 through 17:30.
+
 ```bash
-pm standup --schedule 09:30 --channel '#team-eng'         # daily at 09:30 local
-pm standup --schedule '*/30 9-17 * * 1-5' --dry-run       # cron: every 30min, 9–17, weekdays (preview)
+pm standup --schedule '*/30 9-17 * * 1-5' --dry-run
 ```
 
 **Show momentum vs a prior standup (trend deltas):**
-```bash
-# Yesterday: snapshot the standup as JSON
-pm standup export --format json --include-done --output prev.json
 
-# Today: render the standup with directional deltas vs that snapshot
-pm standup --dry-run --compare prev.json
-# footer gains: "Trend vs prior: In Progress ▲+2 · Blocked ▼-1 · Done →0 · Up Next →0"
+On the first day, save the current standup as a JSON snapshot.
+
+```bash
+pm standup export --format json --include-done --output prev.json
 ```
+
+On the next day, compare the current standup with the saved snapshot.
+
+```bash
+pm standup --dry-run --compare prev.json
+```
+
+The footer shows deltas such as `Trend vs prior: In Progress ▲+2 · Blocked ▼-1 · Done →0 · Up Next →0`.
+
 A missing/unreadable/wrong-shape `--compare` file is **not** fatal: it emits a one-line stderr warning and the standup renders normally without deltas. `--compare` only reads the local file — it makes no extra network call.
 
 **Rename sections / change emoji:**
@@ -210,7 +229,7 @@ pm standup --dry-run --section-labels 'in_progress=Rolling,blocked=🔥 On Fire'
 ```
 
 **Full explicit invocation:**
-```bash
+```text
 pm standup \
   --webhook <slack-webhook-url> \
   --channel '#standups' \
@@ -245,8 +264,10 @@ A single prior snapshot shows yesterday-vs-today; a **snapshot directory** shows
 1. **Accumulate** dated snapshots, e.g. from a daily cron or CI job:
 
    ```bash
-   pm standup export --history-dir .standup-history        # writes .standup-history/standup-2026-06-12.json
+   pm standup export --history-dir .standup-history
    ```
+
+   On 2026-06-12, this writes `.standup-history/standup-2026-06-12.json`.
 
    `--history-dir` always writes the JSON snapshot shape regardless of the primary `--format`, one file per local day (re-exporting the same day overwrites it).
 
@@ -316,19 +337,21 @@ Before any post is attempted, `pm standup` runs a **fail-fast credential gate**:
 - **When it fires**, the command aborts **immediately** — before reading any pm items or rendering anything — with a clear, actionable error and a **non-zero exit (2 / usage)**. Nothing is posted.
 - **When it does not fire** (a webhook is present, *or* you used `--dry-run`), the command proceeds exactly as before.
 
-```bash
-# Post requested, no webhook → immediate abort (exit 2), nothing posted:
-pm standup --channel '#team-eng'
-#   Slack post requested but no webhook is configured. Set PM_SLACK_WEBHOOK or
-#   pass --webhook <url> (or provide full webhook URLs via --channels).
-#   To preview without posting, use --dry-run.
+To reproduce exit status 2 with the first example, use a shell with `PM_SLACK_WEBHOOK` unset. A configured webhook lets that example post to Slack.
 
-# Preview without credentials → always allowed (exit 0):
+```text
+pm standup --channel '#team-eng'
+
 pm standup --dry-run
 
-# With a webhook → preflight passes, the post proceeds:
 PM_SLACK_WEBHOOK=https://hooks.slack.com/services/... pm standup --channel '#team-eng'
 ```
+
+| Example | Result |
+| --- | --- |
+| Post without a webhook | Exits immediately with status 2 and sends nothing. The error tells you to set `PM_SLACK_WEBHOOK`, pass `--webhook <url>`, supply full webhook URLs via `--channels`, or preview with `--dry-run`. |
+| Preview without credentials | `--dry-run` bypasses the webhook check and exits with status 0 on success. |
+| Post with a webhook | Passes the webhook check and proceeds with the post. |
 
 This is implemented in the `standup` command handler (where a thrown error reliably aborts with a non-zero exit); the package also declares the `preflight` capability and registers a scoped pass-through preflight hook for the standup command.
 
@@ -350,8 +373,10 @@ This compiles `index.ts` to `dist/index.js`.
 ## Development
 
 ```bash
-npm run dev   # watch mode
+npm run dev
 ```
+
+`npm run dev` starts watch mode.
 
 ## Decision requests
 
@@ -423,18 +448,25 @@ comparison took **4.23 s** on the same fixture, a public tracker copy padded
 with native no-op events.
 
 ```bash
-# Preview: one window covering the whole journal
 pm standup window --cursor-file .standup-window.json
 
-# Agent-readable JSON, delivered durably before the boundary is admitted
 pm standup window --cursor-file .standup-window.json --json --output window.json
 
-# Preview without admitting (a restart re-renders the same packet)
 pm standup window --cursor-file .standup-window.json --no-advance
+```
 
-# Resume the raw event stream yourself from the retained boundary
+To read raw events after the boundary saved in `window.json`, run this command.
+
+```bash
 pm history events --since "$(jq -r .window.boundary_next window.json)"
 ```
+
+| Example | Behavior |
+| --- | --- |
+| `--cursor-file` alone | Previews one window covering the whole journal on the first run. |
+| `--json --output window.json` | Writes the JSON packet durably before admitting the boundary. |
+| `--no-advance` | Previews without admitting the boundary, so a restart renders the same packet. |
+| `pm history events --since` | Resumes the raw event stream from the retained boundary. |
 
 The raw `pm history events --since` cursor is timestamp-ordered: an append
 backdated before it is not returned. It is not a cursor-complete replacement
