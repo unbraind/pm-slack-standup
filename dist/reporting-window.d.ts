@@ -264,6 +264,14 @@ export declare function readVerifiedStandupWindowEvents(pmRoot: string, boundary
     listMutationEvents: typeof listMutationEvents;
     verifyHistoryEntries: typeof verifyHistoryEntries;
 }): Promise<StandupWindowEventScan>;
+/** Report whether paging reached the final page, even when that page exceeded the window cap. */
+export declare function readVerifiedStandupWindowJournal(pmRoot: string, boundary: StandupWindowBoundary | null, maxEvents: number, sdk?: {
+    listMutationEvents: typeof listMutationEvents;
+    verifyHistoryEntries: typeof verifyHistoryEntries;
+}): Promise<{
+    scan: StandupWindowEventScan;
+    allPagesRead: boolean;
+}>;
 /**
  * Incomplete reasons a scan establishes by itself, before boundary certification.
  * @param scan - The partitioned journal scan.

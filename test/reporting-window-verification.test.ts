@@ -1,18 +1,20 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import fsPromises from "node:fs/promises";
 import { createRequire } from "node:module";
-import { basename, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import test from "node:test";
 import {
-  createHistoryEntry, getHistoryPath, listMutationEvents, locateItem, readHistorySnapshot, readLocatedItem, sealHistoryRecord,
-  verifyHistoryEntries,
+  createHistoryEntry, emptyImportedDocument, getHistoryPath, getItemPath, listMutationEvents, locateItem,
+  readHistorySnapshot, readLocatedItem, readSettings, sealHistoryRecord, serializeItemDocument, verifyHistoryEntries,
 } from "@unbrained/pm-cli/sdk";
-import type { HistoryEntry } from "@unbrained/pm-cli/sdk";
+import type { HistoryEntry, PmSettings } from "@unbrained/pm-cli/sdk";
 import type { ExtensionModule } from "@unbrained/pm-cli/sdk/authoring";
 import { createExtensionTestHarness } from "@unbrained/pm-cli/sdk/testing";
-import { readVerifiedStandupWindowEvents, scanStandupWindowEvents } from "../index.ts";
+import { readStandupWindowBoundary, readVerifiedStandupWindowEvents, scanStandupWindowEvents } from "../index.ts";
 import type { StandupWindowEventScan } from "../index.ts";
+import { prepareVerifiedStandupHistory, readVerifiedStandupHistory } from "../verified-history.ts";
 import { removeRuntimeFixture, runtimeCommand, runtimeFixture } from "./runtime-fixture.ts";
 import type { RuntimeFixture } from "./runtime-fixture.ts";
 
@@ -20,6 +22,74 @@ const early = "2019-01-01T00:00:00.000Z";
 const backdated = "2018-01-01T00:00:00.000Z";
 const forward = "2130-01-01T00:00:00.000Z";
 const refused = { code: "history_unavailable", exitCode: 2 };
+
+test("window checks current history only for touched items with a complete journal", async t => {
+  const fixture = await runtimeFixture();
+  const cursorFile = join(fixture.directory, "cursor.json");
+  const output = join(fixture.directory, "window.json");
+  try {
+    const example = await locateItem(fixture.pmRoot, fixture.items[0].id);
+    assert.ok(example);
+    const { document } = await readLocatedItem(example);
+    const quiet = Array.from({ length: 300 }, (_, index) => {
+      const id = `runtime-quiet-${index}`;
+      const untouched = { ...document, metadata: { ...document.metadata, id, title: `Quiet item ${index}` } };
+      writeFileSync(getItemPath(fixture.pmRoot, untouched.metadata.type, id), serializeItemDocument(untouched));
+      const entry = createHistoryEntry({ nowIso: early, author: "window-fixture", op: "create", before: emptyImportedDocument(), after: untouched });
+      writeFileSync(getHistoryPath(fixture.pmRoot, id), JSON.stringify(entry) + "\n");
+      return untouched;
+    });
+    await runtimeCommand(fixture, "standup window", { cursorFile, output });
+    for (const { id } of fixture.items) await fixture.client.comments(id, { add: "New window activity" });
+
+    const boundary = readStandupWindowBoundary(cursorFile).boundary;
+    assert.ok(boundary);
+    await readVerifiedStandupWindowEvents(fixture.pmRoot, boundary, 10000);
+    const reads = t.mock.method(fsPromises, "readFile");
+    const paths = [...fixture.items.map(({ id }) => id), ...quiet.map(({ metadata }) => metadata.id)];
+    const countHistoryReads = () => {
+      const counts = new Map<string, number>();
+      const historyDir = join(fixture.pmRoot, "history");
+      for (const { arguments: [path] } of reads.mock.calls) {
+        if (typeof path === "string" && dirname(path) === historyDir) {
+          const id = basename(path, ".jsonl");
+          counts.set(id, (counts.get(id) ?? 0) + 1);
+        }
+      }
+      return counts;
+    };
+    await readVerifiedStandupWindowEvents(fixture.pmRoot, boundary, 10000);
+    const journalReads = countHistoryReads();
+    reads.mock.resetCalls();
+    const packet = await runtimeCommand(fixture, "standup window", { cursorFile });
+    const windowReads = countHistoryReads();
+    const extra = (id: string) => (windowReads.get(id) ?? 0) - (journalReads.get(id) ?? 0);
+    assert.deepEqual(paths.filter(id => extra(id) !== 0).sort(), fixture.items.map(({ id }) => id).sort());
+    assert.ok(fixture.items.every(({ id }) => extra(id) === 1));
+
+    const unrelated = quiet[0];
+    writeFileSync(getItemPath(fixture.pmRoot, unrelated.metadata.type, unrelated.metadata.id), serializeItemDocument({
+      ...unrelated, metadata: { ...unrelated.metadata, title: "Unrecorded edit outside the window" },
+    }));
+    assert.deepEqual(await runtimeCommand(fixture, "standup window", { cursorFile }), packet);
+
+    const unrelatedHistory = getHistoryPath(fixture.pmRoot, unrelated.metadata.id);
+    const originalHistory = readFileSync(unrelatedHistory);
+    rmSync(unrelatedHistory);
+    await assert.rejects(runtimeCommand(fixture, "standup window", { cursorFile, maxEvents: "1" }), refused);
+    writeFileSync(unrelatedHistory, originalHistory);
+
+    writeFileSync(example.itemPath, serializeItemDocument({
+      ...document, metadata: { ...document.metadata, title: "Unrecorded edit inside the window" },
+    }));
+    await assert.rejects(runtimeCommand(fixture, "standup window", { cursorFile }), refused);
+    rmSync(example.itemPath);
+    await assert.rejects(readVerifiedStandupHistory(fixture.pmRoot, example.id), refused);
+    const settings = await readSettings(fixture.pmRoot);
+    const malformed = { ...settings, item_types: { definitions: [null] } } as unknown as PmSettings;
+    await assert.rejects(prepareVerifiedStandupHistory(fixture.pmRoot, malformed), refused);
+  } finally { await removeRuntimeFixture(fixture); }
+});
 
 /** Generate native no-op chain entries so a scratch tracker can cross page boundaries cheaply. */
 async function appendUpdates(fixture: RuntimeFixture, id: string, count: number, ts: string): Promise<void> {

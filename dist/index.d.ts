@@ -382,7 +382,7 @@ export declare function pmReadTimeoutMs(): number;
  * pinned binary gets the same platform-correct launch instead of bypassing it.
  */
 export declare function fetchAllItems(pmRoot: string, pmBin?: string | PmLaunch): PmItem[];
-/** Read through the invocation's host client, certifying rows and fresh history before use. */
+/** Read the certified corpus and verify fresh item history before ordinary standup reports. */
 export declare function readSdkStandupItems(ctx: Pick<CommandHandlerContext, "pm_root" | "sdk">): Promise<PmItem[]>;
 /** Resolve tracker lifecycle roles with the SDK's settings loader. */
 export declare function readStandupStatusRegistry(pmRoot: string): Promise<RuntimeStatusRegistry>;

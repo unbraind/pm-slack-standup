@@ -612,6 +612,16 @@ export async function readVerifiedStandupWindowEvents(
   maxEvents: number,
   sdk = { listMutationEvents, verifyHistoryEntries },
 ): Promise<StandupWindowEventScan> {
+  return (await readVerifiedStandupWindowJournal(pmRoot, boundary, maxEvents, sdk)).scan;
+}
+
+/** Report whether paging reached the final page, even when that page exceeded the window cap. */
+export async function readVerifiedStandupWindowJournal(
+  pmRoot: string,
+  boundary: StandupWindowBoundary | null,
+  maxEvents: number,
+  sdk = { listMutationEvents, verifyHistoryEntries },
+): Promise<{ scan: StandupWindowEventScan; allPagesRead: boolean }> {
   const streams = new Map<string, HistoryEntry[]>();
   let unchecked = false;
   const scan = await scanStandupWindowEvents(async (since) => {
@@ -631,6 +641,7 @@ export async function readVerifiedStandupWindowEvents(
       throw new ProgressRefusal("history_unavailable");
     }
   }, boundary, maxEvents);
+  const allPagesRead = !unchecked;
   try {
     for (const [id, entries] of streams) {
       // Timestamp order can deliver a backdated record before its predecessors.
@@ -643,7 +654,7 @@ export async function readVerifiedStandupWindowEvents(
   } catch {
     throw new ProgressRefusal("history_unavailable");
   }
-  return { ...scan, source: "authoritative_history" };
+  return { scan: { ...scan, source: "authoritative_history" }, allPagesRead };
 }
 
 /**

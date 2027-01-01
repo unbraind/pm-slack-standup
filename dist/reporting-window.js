@@ -442,6 +442,10 @@ async function verifyWindowPrefix(pmRoot, id, prefix, verify) {
  * @returns A scan certified against the records it observed.
  */
 export async function readVerifiedStandupWindowEvents(pmRoot, boundary, maxEvents, sdk = { listMutationEvents, verifyHistoryEntries }) {
+    return (await readVerifiedStandupWindowJournal(pmRoot, boundary, maxEvents, sdk)).scan;
+}
+/** Report whether paging reached the final page, even when that page exceeded the window cap. */
+export async function readVerifiedStandupWindowJournal(pmRoot, boundary, maxEvents, sdk = { listMutationEvents, verifyHistoryEntries }) {
     const streams = new Map();
     let unchecked = false;
     const scan = await scanStandupWindowEvents(async (since) => {
@@ -463,6 +467,7 @@ export async function readVerifiedStandupWindowEvents(pmRoot, boundary, maxEvent
             throw new ProgressRefusal("history_unavailable");
         }
     }, boundary, maxEvents);
+    const allPagesRead = !unchecked;
     try {
         for (const [id, entries] of streams) {
             // Timestamp order can deliver a backdated record before its predecessors.
@@ -479,7 +484,7 @@ export async function readVerifiedStandupWindowEvents(pmRoot, boundary, maxEvent
     catch {
         throw new ProgressRefusal("history_unavailable");
     }
-    return { ...scan, source: "authoritative_history" };
+    return { scan: { ...scan, source: "authoritative_history" }, allPagesRead };
 }
 /**
  * Incomplete reasons a scan establishes by itself, before boundary certification.
