@@ -2,7 +2,11 @@
 
 ## 2027.1.1 - 2027-01-01
 
-No changes.
+### Dependencies
+
+- Bump unbraind/pm-ops/.github/workflows/daily-release.yml ([#334](https://github.com/unbraind/pm-slack-standup/pull/334))
+- Bump the pm-github-workflows group with 2 updates ([#333](https://github.com/unbraind/pm-slack-standup/pull/333))
+- Bump jscpd ([#335](https://github.com/unbraind/pm-slack-standup/pull/335))
 
 ## 2026.12.31 - 2026-12-31
 
