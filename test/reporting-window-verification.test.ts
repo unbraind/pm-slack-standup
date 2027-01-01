@@ -73,6 +73,12 @@ test("window checks current history only for touched items with a complete journ
     }));
     assert.deepEqual(await runtimeCommand(fixture, "standup window", { cursorFile }), packet);
 
+    const unrelatedHistory = getHistoryPath(fixture.pmRoot, unrelated.metadata.id);
+    const originalHistory = readFileSync(unrelatedHistory);
+    rmSync(unrelatedHistory);
+    await assert.rejects(runtimeCommand(fixture, "standup window", { cursorFile, maxEvents: "1" }), refused);
+    writeFileSync(unrelatedHistory, originalHistory);
+
     writeFileSync(example.itemPath, serializeItemDocument({
       ...document, metadata: { ...document.metadata, title: "Unrecorded edit inside the window" },
     }));

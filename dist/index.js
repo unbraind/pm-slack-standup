@@ -11,7 +11,7 @@ import { commitmentCliNumber, readCommitmentVariance } from "./commitment-varian
 import { readProgressDeltas } from "./progress-deltas.js";
 import { prepareVerifiedStandupHistory, readVerifiedStandupHistory } from "./verified-history.js";
 import { ProgressRefusal } from "./progress-refusals.js";
-import { admitStandupWindowBoundary, buildStandupWindowPacket, parseStandupWindowMaxEvents, readStandupWindowBoundary, readVerifiedStandupWindowEvents, refuseStandupWindow, standupWindowScanIncompleteReasons, standupWindowCoverageRegressions, standupWindowDeletedStreams, standupWindowHasCursorCoverage, standupWindowUnknownStreams, withStandupWindowBoundaryLock, } from "./reporting-window.js";
+import { admitStandupWindowBoundary, buildStandupWindowPacket, parseStandupWindowMaxEvents, readStandupWindowBoundary, readVerifiedStandupWindowJournal, refuseStandupWindow, standupWindowScanIncompleteReasons, standupWindowCoverageRegressions, standupWindowDeletedStreams, standupWindowHasCursorCoverage, standupWindowUnknownStreams, withStandupWindowBoundaryLock, } from "./reporting-window.js";
 export * from "./reporting-window.js";
 import { certifyCompleteListResult, inspectCompleteListResult, createPmCliExpectedError, EXIT_CODE, PmClient, readSettings, resolveRuntimeStatusRegistry, writeFileAtomic, } from "@unbrained/pm-cli/sdk";
 import { classifyStandupItem, DEFAULT_STATUS_REGISTRY } from "./status-roles.js";
@@ -2234,7 +2234,7 @@ export default defineExtension({
                 refuseStandupWindow("window_output_conflict", "packet output would overwrite the retained boundary.");
             }
             const snapshot = readStandupWindowBoundary(cursorFilePath);
-            const scan = await readVerifiedStandupWindowEvents(ctx.pm_root, snapshot.boundary, maxEvents);
+            const { scan, allPagesRead } = await readVerifiedStandupWindowJournal(ctx.pm_root, snapshot.boundary, maxEvents);
             // Read the corpus after the scan: a mutation in between lands in a later window instead of being admitted stale.
             const items = await readSdkStandupCorpus(ctx);
             const touchedIds = new Set(scan.windowEvents.map((event) => event.item_id));
@@ -2242,7 +2242,7 @@ export default defineExtension({
             const readHistory = await prepareVerifiedStandupHistory(ctx.pm_root, settings);
             for (const item of items) {
                 // A complete scan must not silently omit a live item with missing history.
-                if (touchedIds.has(item.id) || (!scan.capped && !scan.maxOffsets.has(item.id)))
+                if (touchedIds.has(item.id) || (allPagesRead && !scan.maxOffsets.has(item.id)))
                     await readHistory(item.id);
             }
             const registry = resolveRuntimeStatusRegistry(settings.schema);
