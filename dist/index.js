@@ -10,7 +10,6 @@ export * from "./commitment-variance.js";
 import { commitmentCliNumber, readCommitmentVariance } from "./commitment-variance.js";
 import { readProgressDeltas } from "./progress-deltas.js";
 import { prepareVerifiedStandupHistory, readVerifiedStandupHistory } from "./verified-history.js";
-import { ProgressRefusal } from "./progress-refusals.js";
 import { admitStandupWindowBoundary, buildStandupWindowPacket, parseStandupWindowMaxEvents, readStandupWindowBoundary, readVerifiedStandupWindowJournal, refuseStandupWindow, standupWindowScanIncompleteReasons, standupWindowCoverageRegressions, standupWindowDeletedStreams, standupWindowHasCursorCoverage, standupWindowUnknownStreams, withStandupWindowBoundaryLock, } from "./reporting-window.js";
 export * from "./reporting-window.js";
 import { certifyCompleteListResult, inspectCompleteListResult, createPmCliExpectedError, EXIT_CODE, PmClient, readSettings, resolveRuntimeStatusRegistry, writeFileAtomic, } from "@unbrained/pm-cli/sdk";
@@ -894,7 +893,7 @@ async function readSdkStandupCorpus(ctx) {
         return readCompleteStandupItems(await client.listAllComplete({ includeBody: true }));
     }
     catch (error) {
-        if (error instanceof CommandError || error instanceof ProgressRefusal)
+        if (error instanceof CommandError)
             throw error;
         throw new CommandError(`pm list --all failed: ${String(error)}`);
     }

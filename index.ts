@@ -13,7 +13,6 @@ import { commitmentCliNumber, readCommitmentVariance } from "./commitment-varian
 import type { CommitmentVarianceInput } from "./commitment-variance.ts";
 import { readProgressDeltas } from "./progress-deltas.ts";
 import { prepareVerifiedStandupHistory, readVerifiedStandupHistory } from "./verified-history.ts";
-import { ProgressRefusal } from "./progress-refusals.ts";
 import type { ProgressOptions } from "./progress-deltas.ts";
 
 import {
@@ -1158,7 +1157,7 @@ async function readSdkStandupCorpus(ctx: Pick<CommandHandlerContext, "pm_root" |
   try {
     return readCompleteStandupItems(await client.listAllComplete({ includeBody: true }));
   } catch (error) {
-    if (error instanceof CommandError || error instanceof ProgressRefusal) throw error;
+    if (error instanceof CommandError) throw error;
     throw new CommandError(`pm list --all failed: ${String(error)}`);
   }
 }
