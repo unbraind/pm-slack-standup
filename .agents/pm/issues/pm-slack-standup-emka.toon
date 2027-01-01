@@ -1,0 +1,24 @@
+id: pm-slack-standup-emka
+title: Limit standup window history work to relevant items
+description: "Profile large cursor windows, preserve exact report and cursor bytes, and keep verification for histories that contribute to the report or selected items."
+type: Issue
+status: in_progress
+priority: 2
+tags: []
+created_at: "2027-01-01T17:18:43.740Z"
+updated_at: "2027-01-01T17:40:04.627Z"
+author: codex-agent
+acceptance_criteria: Compare packet and retained boundary bytes on small and large trackers. Assert that only the five touched item histories are re-read for current-document checks on a 305-item tracker. Demonstrate refusal for changed document drift.
+comments[3]{created_at,author,text}:
+  "2027-01-01T17:18:49.391Z",codex-agent,Measure both output budgets and report modes. Inspect the complete event journal boundary and distinguish its integrity checks from the per-item verification in the shared item reader.
+  "2027-01-01T17:25:28.770Z",codex-agent,"The supplied Node profile samples 38.7 seconds in per-item verified history reads. The packed baseline also profiles repeated core journal work, including a verified scan for the capped window. Both default-budget modes reached 100 seconds here and both unbounded forms are rejected by pm. Scope the current-document check to touched items and live items missing from a complete journal, reuse settings and type registry, and retain chain and cursor checks."
+  "2027-01-01T17:40:01.693Z",codex-agent,"Packed old and new match at a fixed clock on small and large trackers, including stdout, stderr, delivery packet bytes and small retained-boundary bytes. The large replay is capped in both versions and neither advances the cursor. Default preview and file delivery completed in 93.05 and 85.82 seconds after both old runs reached the 100-second cap. Standalone pm journal verification took 55.52 seconds. The 305-item SDK test counts five current-history reads and fails on main for the unrelated reads. Focused tests passed 67 of 67. Fresh focused coverage for verified-history is 100 percent for lines, branches and functions. Existing journal integrity checks and cursor behavior are exercised by the focused suite."
+files[3]{path,scope}:
+  index.ts,project
+  test/reporting-window-verification.test.ts,project
+  verified-history.ts,project
+tests[1]{command,scope,timeout_seconds,provenance{author,created_at,source_kind,source_ref}}:
+  npm run build && node --test --test-concurrency=2 test/reporting-window.test.ts test/reporting-window-verification.test.ts test/history-readonly.test.ts test/sdk-adoption.test.ts test/materialization.test.ts,project,360,codex-agent,"2027-01-01T17:25:34.354Z",local_mutation,fix/large-trackers
+docs[1]{path,scope}:
+  README.md,project
+body: ""

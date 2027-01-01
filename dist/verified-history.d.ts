@@ -1,4 +1,4 @@
-import type { HistoryStreamSnapshot } from "@unbrained/pm-cli/sdk";
+import type { HistoryStreamSnapshot, PmSettings } from "@unbrained/pm-cli/sdk";
 /** Verified immutable source shared by progress, standup presentation and exports. */
 export interface VerifiedStandupHistory {
     id: string;
@@ -13,4 +13,6 @@ export interface VerifiedStandupHistory {
  * retained materialization alone never proves that a live item is available.
  */
 export declare function readVerifiedStandupHistory(pmRoot: string, id: string): Promise<VerifiedStandupHistory>;
+/** Reuse the tracker settings and type registry for a series of native history reads. */
+export declare function prepareVerifiedStandupHistory(pmRoot: string, knownSettings?: PmSettings): Promise<(id: string) => Promise<VerifiedStandupHistory>>;
 //# sourceMappingURL=verified-history.d.ts.map

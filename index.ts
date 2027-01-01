@@ -12,7 +12,7 @@ export * from "./commitment-variance.ts";
 import { commitmentCliNumber, readCommitmentVariance } from "./commitment-variance.ts";
 import type { CommitmentVarianceInput } from "./commitment-variance.ts";
 import { readProgressDeltas } from "./progress-deltas.ts";
-import { readVerifiedStandupHistory } from "./verified-history.ts";
+import { prepareVerifiedStandupHistory, readVerifiedStandupHistory } from "./verified-history.ts";
 import { ProgressRefusal } from "./progress-refusals.ts";
 import type { ProgressOptions } from "./progress-deltas.ts";
 
@@ -1152,19 +1152,22 @@ export function fetchAllItems(pmRoot: string, pmBin: string | PmLaunch = resolve
   return readCompleteStandupItems(envelope);
 }
 
-/** Read through the invocation's host client, certifying rows and fresh history before use. */
-export async function readSdkStandupItems(ctx: Pick<CommandHandlerContext, "pm_root" | "sdk">): Promise<PmItem[]> {
+/** Certify the complete corpus through the invocation's host client. */
+async function readSdkStandupCorpus(ctx: Pick<CommandHandlerContext, "pm_root" | "sdk">): Promise<PmItem[]> {
   const client = ctx.sdk?.client ?? new PmClient({ pmRoot: ctx.pm_root, noExtensions: true });
   try {
-    const items = readCompleteStandupItems(await client.listAllComplete({ includeBody: true }));
-    for (const item of items) {
-      await readVerifiedStandupHistory(ctx.pm_root, item.id);
-    }
-    return items;
+    return readCompleteStandupItems(await client.listAllComplete({ includeBody: true }));
   } catch (error) {
     if (error instanceof CommandError || error instanceof ProgressRefusal) throw error;
     throw new CommandError(`pm list --all failed: ${String(error)}`);
   }
+}
+
+/** Read the certified corpus and verify fresh item history before ordinary standup reports. */
+export async function readSdkStandupItems(ctx: Pick<CommandHandlerContext, "pm_root" | "sdk">): Promise<PmItem[]> {
+  const items = await readSdkStandupCorpus(ctx);
+  for (const item of items) await readVerifiedStandupHistory(ctx.pm_root, item.id);
+  return items;
 }
 
 /** Resolve tracker lifecycle roles with the SDK's settings loader. */
@@ -2690,9 +2693,16 @@ export default defineExtension({
       const snapshot = readStandupWindowBoundary(cursorFilePath);
       const scan = await readVerifiedStandupWindowEvents(ctx.pm_root, snapshot.boundary, maxEvents);
       // Read the corpus after the scan: a mutation in between lands in a later window instead of being admitted stale.
-      const items = await readSdkStandupItems(ctx);
+      const items = await readSdkStandupCorpus(ctx);
+      const touchedIds = new Set(scan.windowEvents.map((event) => event.item_id));
+      const settings = await readSettings(ctx.pm_root);
+      const readHistory = await prepareVerifiedStandupHistory(ctx.pm_root, settings);
+      for (const item of items) {
+        // A complete scan must not silently omit a live item with missing history.
+        if (touchedIds.has(item.id) || (!scan.capped && !scan.maxOffsets.has(item.id))) await readHistory(item.id);
+      }
 
-      const registry = await readStandupStatusRegistry(ctx.pm_root);
+      const registry = resolveRuntimeStatusRegistry(settings.schema);
       const corpusIds = new Set(items.map((item) => item.id));
       const regressedStreams = standupWindowCoverageRegressions(snapshot.boundary, scan);
       const unknownStreams = standupWindowUnknownStreams(scan.windowEvents, corpusIds);
@@ -2703,7 +2713,6 @@ export default defineExtension({
       if (regressedStreams.length > 0) incompleteReasons.push("history_regression");
       if (unknownStreams.length > 0) incompleteReasons.push("unknown_event_stream");
 
-      const touchedIds = new Set(scan.windowEvents.map((event) => event.item_id));
       const data = buildStandupData(items.filter((item) => touchedIds.has(item.id)), {
         format: "plain",
         includeDone: true,

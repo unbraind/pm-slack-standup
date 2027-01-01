@@ -440,6 +440,10 @@ skip work between reports:
   If `--max-events` leaves pages unread, or a stream has an offset gap, one SDK
   verification checks every stream before the packet is shown. Verification still grows with
   the journal.
+- Windows check the current document against native history for touched items.
+  A complete journal scan also checks live items missing from the journal.
+  A current document that has drifted from a valid history outside those sets
+  can leave the window report usable. Run `pm validate` to check the whole tracker.
 
 With pm CLI 2026.12.23, a warm-index preview of 6,951 events across 110 streams
 took a median of **14.05 s on main** and **4.18 s with captured-record
