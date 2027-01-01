@@ -1154,12 +1154,10 @@ export function fetchAllItems(pmRoot: string, pmBin: string | PmLaunch = resolve
 /** Certify the complete corpus through the invocation's host client. */
 async function readSdkStandupCorpus(ctx: Pick<CommandHandlerContext, "pm_root" | "sdk">): Promise<PmItem[]> {
   const client = ctx.sdk?.client ?? new PmClient({ pmRoot: ctx.pm_root, noExtensions: true });
-  try {
-    return readCompleteStandupItems(await client.listAllComplete({ includeBody: true }));
-  } catch (error) {
-    if (error instanceof CommandError) throw error;
+  const rows = await client.listAllComplete({ includeBody: true }).catch((error: unknown) => {
     throw new CommandError(`pm list --all failed: ${String(error)}`);
-  }
+  });
+  return readCompleteStandupItems(rows);
 }
 
 /** Read the certified corpus and verify fresh item history before ordinary standup reports. */

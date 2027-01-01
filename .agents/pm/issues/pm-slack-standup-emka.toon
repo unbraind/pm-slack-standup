@@ -2,13 +2,18 @@ id: pm-slack-standup-emka
 title: Limit standup window history work to relevant items
 description: "Profile large cursor windows, preserve exact report and cursor bytes, and keep verification for histories that contribute to the report or selected items."
 type: Issue
-status: in_progress
+status: closed
 priority: 2
 tags: []
 created_at: "2027-01-01T17:18:43.740Z"
-updated_at: "2027-01-01T17:53:52.185Z"
+updated_at: "2027-01-01T18:54:04.081Z"
+closed_at: "2027-01-01T18:54:04.062Z"
+completed_at: "2027-01-01T18:54:04.062Z"
 author: codex-agent
 acceptance_criteria: Compare packet bytes on small and large trackers. Compare retained-boundary bytes on the small tracker and confirm that a capped large window leaves the cursor absent. Assert five current-item history reads for five touched items and refusal for missing history after the final journal page.
+resolution: "A window checks the current document against its history for touched items, and for live items that a complete journal does not contain. The ordinary reports still check every item."
+expected_result: No read of a current history that the window does not use.
+actual_result: Five reads. The check of the journal by pm takes most of the time that is left on a large tracker.
 comments[4]{created_at,author,text}:
   "2027-01-01T17:18:49.391Z",codex-agent,Measure both output budgets and report modes. Inspect the complete event journal boundary and distinguish its integrity checks from the per-item verification in the shared item reader.
   "2027-01-01T17:25:28.770Z",codex-agent,"The supplied Node profile samples 38.7 seconds in per-item verified history reads. The packed baseline also profiles repeated core journal work, including a verified scan for the capped window. Both default-budget modes reached 100 seconds here and both unbounded forms are rejected by pm. Scope the current-document check to touched items and live items missing from a complete journal, reuse settings and type registry, and retain chain and cursor checks."
@@ -23,4 +28,5 @@ tests[1]{command,scope,timeout_seconds,provenance{author,created_at,source_kind,
   npm run build && node --test --test-concurrency=2 test/reporting-window.test.ts test/reporting-window-verification.test.ts test/history-readonly.test.ts test/sdk-adoption.test.ts test/materialization.test.ts,project,360,codex-agent,"2027-01-01T17:25:34.354Z",local_mutation,fix/large-trackers
 docs[1]{path,scope}:
   README.md,project
+close_reason: "With 300 untouched and 5 touched items the window reads 5 current histories instead of 305. The output and the retained boundary are the same byte for byte on a small tracker, and the large window gives the same packet."
 body: ""

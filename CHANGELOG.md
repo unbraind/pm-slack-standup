@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- Limit standup window history work to relevant items ([pm-slack-standup-emka](https://github.com/unbraind/pm-slack-standup/blob/main/.agents/pm/issues/pm-slack-standup-emka.toon))
+
 ## 2027.1.1 - 2027-01-01
 
 ### Dependencies
