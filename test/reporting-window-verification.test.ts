@@ -7,14 +7,14 @@ import { basename, dirname, join, resolve } from "node:path";
 import test from "node:test";
 import {
   createHistoryEntry, emptyImportedDocument, getHistoryPath, getItemPath, listMutationEvents, locateItem,
-  readHistorySnapshot, readLocatedItem, readSettings, sealHistoryRecord, serializeItemDocument, verifyHistoryEntries,
+  readHistorySnapshot, readLocatedItem, sealHistoryRecord, serializeItemDocument, verifyHistoryEntries, verifyItemHistories,
 } from "@unbrained/pm-cli/sdk";
-import type { HistoryEntry, PmSettings } from "@unbrained/pm-cli/sdk";
+import type { HistoryEntry } from "@unbrained/pm-cli/sdk";
 import type { ExtensionModule } from "@unbrained/pm-cli/sdk/authoring";
 import { createExtensionTestHarness } from "@unbrained/pm-cli/sdk/testing";
 import { readStandupWindowBoundary, readVerifiedStandupWindowEvents, scanStandupWindowEvents } from "../index.ts";
 import type { StandupWindowEventScan } from "../index.ts";
-import { prepareVerifiedStandupHistory, readVerifiedStandupHistory } from "../verified-history.ts";
+import { readVerifiedStandupHistory, requireVerifiedStandupHistories } from "../verified-history.ts";
 import { removeRuntimeFixture, runtimeCommand, runtimeFixture } from "./runtime-fixture.ts";
 import type { RuntimeFixture } from "./runtime-fixture.ts";
 
@@ -85,9 +85,27 @@ test("window checks current history only for touched items with a complete journ
     await assert.rejects(runtimeCommand(fixture, "standup window", { cursorFile }), refused);
     rmSync(example.itemPath);
     await assert.rejects(readVerifiedStandupHistory(fixture.pmRoot, example.id), refused);
-    const settings = await readSettings(fixture.pmRoot);
-    const malformed = { ...settings, item_types: { definitions: [null] } } as unknown as PmSettings;
-    await assert.rejects(prepareVerifiedStandupHistory(fixture.pmRoot, malformed), refused);
+    await assert.rejects(requireVerifiedStandupHistories(fixture.pmRoot, [example.id]), refused, "a history without its item");
+  } finally { await removeRuntimeFixture(fixture); }
+});
+
+test("a second standup replays no history again, and a changed one is replayed and refused", async t => {
+  const fixture = await runtimeFixture();
+  // Both reports show the day, so the clock stands still between them.
+  t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
+  try {
+    const first = await runtimeCommand(fixture, "standup", { dryRun: true });
+    // What the standup has verified is kept, so a check of all items right after it has nothing to replay.
+    const kept = await verifyItemHistories(fixture.pmRoot, { cacheWrites: false });
+    assert.deepEqual([kept.ok, kept.checked, kept.replayed], [true, fixture.items.length, 0]);
+    assert.deepEqual(await runtimeCommand(fixture, "standup", { dryRun: true }), first);
+
+    const history = getHistoryPath(fixture.pmRoot, fixture.items[0].id);
+    writeFileSync(history, readFileSync(history, "utf8").replace(/"author":"[^"]*"/, '"author":"someone else"'));
+    await assert.rejects(runtimeCommand(fixture, "standup", { dryRun: true }), refused);
+    // A tracker that the SDK cannot read at all ends in the same refusal.
+    writeFileSync(join(fixture.pmRoot, "settings.json"), "{broken");
+    await assert.rejects(requireVerifiedStandupHistories(fixture.pmRoot, [fixture.items[0].id]), refused);
   } finally { await removeRuntimeFixture(fixture); }
 });
 

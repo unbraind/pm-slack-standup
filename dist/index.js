@@ -9,7 +9,7 @@ export * from "./progress-deltas.js";
 export * from "./commitment-variance.js";
 import { commitmentCliNumber, readCommitmentVariance } from "./commitment-variance.js";
 import { readProgressDeltas } from "./progress-deltas.js";
-import { prepareVerifiedStandupHistory, readVerifiedStandupHistory } from "./verified-history.js";
+import { requireVerifiedStandupHistories } from "./verified-history.js";
 import { admitStandupWindowBoundary, buildStandupWindowPacket, parseStandupWindowMaxEvents, readStandupWindowBoundary, readVerifiedStandupWindowJournal, refuseStandupWindow, standupWindowScanIncompleteReasons, standupWindowCoverageRegressions, standupWindowDeletedStreams, standupWindowHasCursorCoverage, standupWindowUnknownStreams, withStandupWindowBoundaryLock, } from "./reporting-window.js";
 export * from "./reporting-window.js";
 import { certifyCompleteListResult, inspectCompleteListResult, createPmCliExpectedError, EXIT_CODE, PmClient, readSettings, resolveRuntimeStatusRegistry, writeFileAtomic, } from "@unbrained/pm-cli/sdk";
@@ -897,8 +897,7 @@ async function readSdkStandupCorpus(ctx) {
 /** Read the certified corpus and verify fresh item history before ordinary standup reports. */
 export async function readSdkStandupItems(ctx) {
     const items = await readSdkStandupCorpus(ctx);
-    for (const item of items)
-        await readVerifiedStandupHistory(ctx.pm_root, item.id);
+    await requireVerifiedStandupHistories(ctx.pm_root, items.map(({ id }) => id));
     return items;
 }
 /** Resolve tracker lifecycle roles with the SDK's settings loader. */
@@ -2234,12 +2233,9 @@ export default defineExtension({
             const items = await readSdkStandupCorpus(ctx);
             const touchedIds = new Set(scan.windowEvents.map((event) => event.item_id));
             const settings = await readSettings(ctx.pm_root);
-            const readHistory = await prepareVerifiedStandupHistory(ctx.pm_root, settings);
-            for (const item of items) {
-                // A complete scan must not silently omit a live item with missing history.
-                if (touchedIds.has(item.id) || (allPagesRead && !scan.maxOffsets.has(item.id)))
-                    await readHistory(item.id);
-            }
+            // A complete scan must not silently omit a live item with missing history.
+            const selected = items.filter(({ id }) => touchedIds.has(id) || (allPagesRead && !scan.maxOffsets.has(id)));
+            await requireVerifiedStandupHistories(ctx.pm_root, selected.map(({ id }) => id));
             const registry = resolveRuntimeStatusRegistry(settings.schema);
             const corpusIds = new Set(items.map((item) => item.id));
             const regressedStreams = standupWindowCoverageRegressions(snapshot.boundary, scan);

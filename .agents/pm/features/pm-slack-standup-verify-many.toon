@@ -1,0 +1,28 @@
+id: pm-slack-standup-verify-many
+title: "Require pm 2027.1.2 and verify each history once, so a standup of a large tracker takes a quarter of the time"
+description: "Every standup checks the history of each item before it reports. It did so in a loop that read and replayed each history in full, so a tracker with 3,700 items took 48 to 67 CPU seconds for each report, also right after the last one. pm 2027.1.2 has verifyItemHistories, which keeps what it has verified and replays only new records."
+type: Feature
+status: closed
+priority: 2
+tags[1]: performance
+created_at: "2027-01-02T07:25:22.087Z"
+updated_at: "2027-01-02T07:26:26.570Z"
+closed_at: "2027-01-02T07:25:32.605Z"
+completed_at: "2027-01-02T07:25:32.605Z"
+author: claude-orchestrator
+acceptance_criteria: "A second report over the same tracker replays no history again. The report is the same. A missing, damaged or diverging history still refuses the report with history_unavailable."
+resolution: "The standup and the window packet ask the SDK once for all histories. The minimum is pm 2027.1.2, which has this function."
+expected_result: A report that replays only new records.
+actual_result: 11 CPU seconds from the second report on.
+files[7]{path,scope}:
+  index.ts,project
+  manifest.json,project
+  package-lock.json,project
+  package.json,project
+  README.md,project
+  test/reporting-window-verification.test.ts,project
+  verified-history.ts,project
+tests[1]{command,scope,provenance{author,created_at,source_kind,source_ref}}:
+  node --test test/reporting-window-verification.test.ts test/materialization.test.ts test/history-readonly.test.ts,project,claude-orchestrator,"2027-01-02T07:25:31.678Z",local_mutation,perf/verify-many
+close_reason: "In a copy of the public tracker of pm with 3,700 items, pm standup --dry-run takes 11 CPU seconds instead of 48 to 67. The first report after the change still takes 48, because pm verifies everything once. The output is the same apart from the age in days. The 37 tests about histories pass."
+body: ""

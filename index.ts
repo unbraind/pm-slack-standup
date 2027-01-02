@@ -12,7 +12,7 @@ export * from "./commitment-variance.ts";
 import { commitmentCliNumber, readCommitmentVariance } from "./commitment-variance.ts";
 import type { CommitmentVarianceInput } from "./commitment-variance.ts";
 import { readProgressDeltas } from "./progress-deltas.ts";
-import { prepareVerifiedStandupHistory, readVerifiedStandupHistory } from "./verified-history.ts";
+import { readVerifiedStandupHistory, requireVerifiedStandupHistories } from "./verified-history.ts";
 import type { ProgressOptions } from "./progress-deltas.ts";
 
 import {
@@ -1163,7 +1163,7 @@ async function readSdkStandupCorpus(ctx: Pick<CommandHandlerContext, "pm_root" |
 /** Read the certified corpus and verify fresh item history before ordinary standup reports. */
 export async function readSdkStandupItems(ctx: Pick<CommandHandlerContext, "pm_root" | "sdk">): Promise<PmItem[]> {
   const items = await readSdkStandupCorpus(ctx);
-  for (const item of items) await readVerifiedStandupHistory(ctx.pm_root, item.id);
+  await requireVerifiedStandupHistories(ctx.pm_root, items.map(({ id }) => id));
   return items;
 }
 
@@ -2693,11 +2693,9 @@ export default defineExtension({
       const items = await readSdkStandupCorpus(ctx);
       const touchedIds = new Set(scan.windowEvents.map((event) => event.item_id));
       const settings = await readSettings(ctx.pm_root);
-      const readHistory = await prepareVerifiedStandupHistory(ctx.pm_root, settings);
-      for (const item of items) {
-        // A complete scan must not silently omit a live item with missing history.
-        if (touchedIds.has(item.id) || (allPagesRead && !scan.maxOffsets.has(item.id))) await readHistory(item.id);
-      }
+      // A complete scan must not silently omit a live item with missing history.
+      const selected = items.filter(({ id }) => touchedIds.has(id) || (allPagesRead && !scan.maxOffsets.has(id)));
+      await requireVerifiedStandupHistories(ctx.pm_root, selected.map(({ id }) => id));
 
       const registry = resolveRuntimeStatusRegistry(settings.schema);
       const corpusIds = new Set(items.map((item) => item.id));
