@@ -1,10 +1,12 @@
 # Changelog
 
-## 2027.1.2 - 2027-01-02
+## Unreleased
 
 ### Added
 
 - Require pm 2027.1.2 and verify each history once, so a standup of a large tracker takes a quarter of the time ([pm-slack-standup-verify-many](https://github.com/unbraind/pm-slack-standup/blob/main/.agents/pm/features/pm-slack-standup-verify-many.toon))
+
+## 2027.1.2 - 2027-01-02
 
 ### Fixed
 
