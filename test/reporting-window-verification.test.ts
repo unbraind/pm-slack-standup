@@ -7,7 +7,7 @@ import { basename, dirname, join, resolve } from "node:path";
 import test from "node:test";
 import {
   createHistoryEntry, emptyImportedDocument, getHistoryPath, getItemPath, listMutationEvents, locateItem,
-  readHistorySnapshot, readLocatedItem, readSettings, sealHistoryRecord, serializeItemDocument, verifyHistoryEntries,
+  readHistorySnapshot, readLocatedItem, sealHistoryRecord, serializeItemDocument, verifyHistoryEntries, verifyItemHistories,
 } from "@unbrained/pm-cli/sdk";
 import type { HistoryEntry } from "@unbrained/pm-cli/sdk";
 import type { ExtensionModule } from "@unbrained/pm-cli/sdk/authoring";
@@ -86,6 +86,24 @@ test("window checks current history only for touched items with a complete journ
     rmSync(example.itemPath);
     await assert.rejects(readVerifiedStandupHistory(fixture.pmRoot, example.id), refused);
     await assert.rejects(requireVerifiedStandupHistories(fixture.pmRoot, [example.id]), refused, "a history without its item");
+  } finally { await removeRuntimeFixture(fixture); }
+});
+
+test("a second standup replays no history again, and a changed one is replayed and refused", async () => {
+  const fixture = await runtimeFixture();
+  try {
+    const first = await runtimeCommand(fixture, "standup", { dryRun: true });
+    // What the standup has verified is kept, so a check of all items right after it has nothing to replay.
+    const kept = await verifyItemHistories(fixture.pmRoot, { cacheWrites: false });
+    assert.deepEqual([kept.ok, kept.checked, kept.replayed], [true, fixture.items.length, 0]);
+    assert.deepEqual(await runtimeCommand(fixture, "standup", { dryRun: true }), first);
+
+    const history = getHistoryPath(fixture.pmRoot, fixture.items[0].id);
+    writeFileSync(history, readFileSync(history, "utf8").replace(/"author":"[^"]*"/, '"author":"someone else"'));
+    await assert.rejects(runtimeCommand(fixture, "standup", { dryRun: true }), refused);
+    // A tracker that the SDK cannot read at all ends in the same refusal.
+    writeFileSync(join(fixture.pmRoot, "settings.json"), "{broken");
+    await assert.rejects(requireVerifiedStandupHistories(fixture.pmRoot, [fixture.items[0].id]), refused);
   } finally { await removeRuntimeFixture(fixture); }
 });
 

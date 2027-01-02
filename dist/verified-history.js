@@ -31,8 +31,12 @@ export async function readVerifiedStandupHistory(pmRoot, id) {
  * so only new records are replayed; a loop over {@link readVerifiedStandupHistory} replays every history in full.
  */
 export async function requireVerifiedStandupHistories(pmRoot, ids) {
-    const report = await verifyItemHistories(pmRoot, { ids }).catch(() => undefined);
-    if (report?.ok !== true)
+    try {
+        if (!(await verifyItemHistories(pmRoot, { ids })).ok)
+            throw new Error("History integrity unavailable");
+    }
+    catch {
         throw new ProgressRefusal("history_unavailable");
+    }
 }
 //# sourceMappingURL=verified-history.js.map
