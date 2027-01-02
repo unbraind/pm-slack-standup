@@ -54,7 +54,7 @@
     "@babel/eslint-parser": "8.1.8",
     "@babel/plugin-syntax-typescript": "8.1.5",
     "@types/node": "26.6.12",
-    "@unbrained/pm-cli": "2026.12.31",
+    "@unbrained/pm-cli": "2027.1.2",
     "c8": "12.0.0",
     "eslint": "10.17.0",
     "jscpd": "5.5.0",
@@ -64,7 +64,7 @@
     "yaml": "2.9.1"
   },
   "peerDependencies": {
-    "@unbrained/pm-cli": ">=2026.10.27"
+    "@unbrained/pm-cli": ">=2027.1.2"
   },
   "keywords": [
     "pm-cli",
