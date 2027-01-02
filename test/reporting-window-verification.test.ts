@@ -89,8 +89,10 @@ test("window checks current history only for touched items with a complete journ
   } finally { await removeRuntimeFixture(fixture); }
 });
 
-test("a second standup replays no history again, and a changed one is replayed and refused", async () => {
+test("a second standup replays no history again, and a changed one is replayed and refused", async t => {
   const fixture = await runtimeFixture();
+  // Both reports show the day, so the clock stands still between them.
+  t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
   try {
     const first = await runtimeCommand(fixture, "standup", { dryRun: true });
     // What the standup has verified is kept, so a check of all items right after it has nothing to replay.
